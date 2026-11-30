@@ -188,14 +188,14 @@ struct QuickSearchView: View {
             .background(PanelDragHandle())
 
             if !model.parsed.chips.isEmpty && !model.query.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        PixelLabel("Understood as")
-                        ForEach(model.parsed.chips) { Chip(label: $0.label, symbol: [.looks, .colour].contains($0.kind) ? "sparkles" : nil, style: .understood) }
-                        if model.understanding { Badge("✦ Reading your sentence…", tone: .magic) }
-                    }
-                    .padding(.horizontal, 18)
+                // Wraps onto more lines (as in the design); one very long chip cuts short with "…".
+                FlowLayout(spacing: 6, centred: true) {
+                    PixelLabel("Understood as")
+                    ForEach(model.parsed.chips) { Chip(label: $0.label, symbol: [.looks, .colour].contains($0.kind) ? "sparkles" : nil, style: .understood) }
+                    if model.understanding { Badge("✦ Reading your sentence…", tone: .magic) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18)
                 .padding(.bottom, 10)
             }
             Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1)

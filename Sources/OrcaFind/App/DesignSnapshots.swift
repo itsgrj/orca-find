@@ -151,7 +151,7 @@ enum DesignSnapshots {
                 prefs.onboarded = true
                 let qm = QuickSearchModel()
                 await shot(QuickSearchView(model: qm), "q01-quick-empty-dark", NSSize(width: 700, height: 480), dark: true)
-                await shot(MenuBarView().fixedSize(), "b01-menubar-dark", NSSize(width: 460, height: 640), dark: true)
+                await shot(MenuBarView().fixedSize().background(Color(white: 0.12)), "b01-menubar-dark", NSSize(width: 460, height: 640), dark: true)
             }
 
             // Onboarding (shown over the main window until onboarded)
@@ -185,20 +185,21 @@ enum DesignSnapshots {
             }
             if want("b") {
                 let menu = NSSize(width: 460, height: 640)
-                await shot(MenuBarView().fixedSize(), "b01-menubar", menu)
-                await shot(MenuBarView().fixedSize(), "b01-menubar-dark", menu, dark: true)
+                // The panels are see-through glass: off screen there is nothing behind them, so give them a backdrop.
+                await shot(MenuBarView().fixedSize().background(Color(white: 0.92)), "b01-menubar", menu)
+                await shot(MenuBarView().fixedSize().background(Color(white: 0.12)), "b01-menubar-dark", menu, dark: true)
                 MenuUI.shared.tab = .images
-                await shot(MenuBarView().fixedSize(), "b02-menubar-images", menu)
+                await shot(MenuBarView().fixedSize().background(Color(white: 0.92)), "b02-menubar-images", menu)
                 MenuUI.shared.tab = .notes
-                await shot(MenuBarView().fixedSize(), "b02-menubar-notes", menu)
+                await shot(MenuBarView().fixedSize().background(Color(white: 0.92)), "b02-menubar-notes", menu)
                 MenuUI.shared.tab = .all
                 MenuBarController.shared.search.query = "invoice"
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
-                await shot(MenuBarView().fixedSize(), "b03-menubar-search", menu)
+                await shot(MenuBarView().fixedSize().background(Color(white: 0.92)), "b03-menubar-search", menu)
                 MenuBarController.shared.search.query = ""
-                await shot(MenuDropPanel().fixedSize(), "b04-drop-panel", NSSize(width: 400, height: 420))
+                await shot(MenuDropPanel().fixedSize().background(Color(white: 0.92)), "b04-drop-panel", NSSize(width: 400, height: 420))
                 MenuUI.shared.toast = MenuToastInfo(message: "Moved brand-board-v3.jpg to Design", undo: {})
-                await shot(MenuToastView().fixedSize(), "b05-menu-toast", NSSize(width: 400, height: 80))
+                await shot(MenuToastView().fixedSize().background(Color(white: 0.92)), "b05-menu-toast", NSSize(width: 400, height: 80))
                 MenuUI.shared.toast = nil
                 await shot(DropShelfView(notch: 32).fixedSize().background(Color(white: 0.85)), "b06-shelf-notch", NSSize(width: 760, height: 240))
                 await shot(DropShelfView(notch: 0).fixedSize(), "b07-shelf-no-notch", NSSize(width: 760, height: 220))

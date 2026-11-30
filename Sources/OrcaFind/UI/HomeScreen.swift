@@ -154,29 +154,29 @@ struct SearchCard: View {
             }
 
             if compact {
-                HStack(spacing: 6) {
-                    if !state.parsed.chips.isEmpty { PixelLabel("Understood as") }
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(state.parsed.chips) { c in
-                                Chip(label: c.label, symbol: chipSymbol(c.kind), style: .understood) { state.removeChip(c) }
-                                    .help(c.kind == .looks ? "Click to change what Orca looks for" : c.isGuess ? "Guessed by Apple Intelligence from your sentence — click × if it's wrong" : "")
-                                    .handCursor(c.kind == .looks)
-                                    .onTapGesture { if c.kind == .looks { editingChip = c.id } }
-                                    .popover(isPresented: Binding(get: { editingChip == c.id }, set: { if !$0 { editingChip = nil } }), arrowEdge: .bottom) {
-                                        LookEditor(chip: c) { editingChip = nil }.environment(state)
-                                    }
-                            }
-                            if state.understanding {
-                                Badge("✦ Reading your sentence…", tone: .magic)
-                                    .transition(.opacity)
-                            }
-                            FilterMenus()
+                // The chips wrap onto more lines rather than running under the button; one very long
+                // chip cuts short with "…". The button keeps its place at the top right.
+                HStack(alignment: .top, spacing: 12) {
+                    FlowLayout(spacing: 6, centred: true) {
+                        if !state.parsed.chips.isEmpty { PixelLabel("Understood as") }
+                        ForEach(state.parsed.chips) { c in
+                            Chip(label: c.label, symbol: chipSymbol(c.kind), style: .understood) { state.removeChip(c) }
+                                .help(c.kind == .looks ? "Click to change what Orca looks for" : c.isGuess ? "Guessed by Apple Intelligence from your sentence — click × if it's wrong" : "")
+                                .handCursor(c.kind == .looks)
+                                .onTapGesture { if c.kind == .looks { editingChip = c.id } }
+                                .popover(isPresented: Binding(get: { editingChip == c.id }, set: { if !$0 { editingChip = nil } }), arrowEdge: .bottom) {
+                                    LookEditor(chip: c) { editingChip = nil }.environment(state)
+                                }
                         }
+                        if state.understanding {
+                            Badge("✦ Reading your sentence…", tone: .magic)
+                                .transition(.opacity)
+                        }
+                        FilterMenus()
                     }
-                    Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Button { st.showSaveFolder = true } label: { Label("Save as smart folder", systemImage: "folder.badge.plus") }
-                        .buttonStyle(.secondary).help("Keep this search as a folder in your Library — it fills itself (⌥⌘S)")
+                        .buttonStyle(.secondary).fixedSize().help("Keep this search as a folder in your Library — it fills itself (⌥⌘S)")
                         .popover(isPresented: $st.showSaveFolder, arrowEdge: .bottom) {
                             SaveFolderPopover { state.showSaveFolder = false }.environment(state)
                         }
@@ -508,26 +508,41 @@ enum Snippet {
     }
 }
 
-/// Simple wrapping layout for chips.
+/// Wrapping layout for chips. A piece wider than the whole row gets the row's width (so its text cuts
+/// short with "…") instead of spilling past the edge. `centred`: pieces in a row are centred on each
+/// other, so a small label lines up with the chips beside it (otherwise they share a top edge).
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    var centred = false
+    private struct Row { var items: [(index: Int, size: CGSize)] = []; var height: CGFloat = 0 }
+    private func rows(_ subviews: Subviews, maxW: CGFloat) -> [Row] {
+        var rows = [Row()], x: CGFloat = 0
+        for (i, v) in subviews.enumerated() {
+            var s = v.sizeThatFits(.unspecified)
+            if s.width > maxW { s = v.sizeThatFits(ProposedViewSize(width: maxW, height: nil)) }
+            if x + s.width > maxW && x > 0 { rows.append(Row()); x = 0 }
+            rows[rows.count - 1].items.append((i, s))
+            rows[rows.count - 1].height = max(rows[rows.count - 1].height, s.height)
+            x += s.width + spacing
+        }
+        return rows
+    }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxW = proposal.width ?? 800
-        var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0, widest: CGFloat = 0
-        for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
-            if x + s.width > maxW && x > 0 { x = 0; y += rowH + spacing; rowH = 0 }
-            x += s.width + spacing; rowH = max(rowH, s.height); widest = max(widest, x)
-        }
-        return CGSize(width: min(maxW, widest), height: y + rowH)
+        let rs = rows(subviews, maxW: maxW)
+        let widest = rs.map { r in r.items.reduce(0) { $0 + $1.size.width } + spacing * CGFloat(max(0, r.items.count - 1)) }.max() ?? 0
+        let height = rs.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, rs.count - 1))
+        return CGSize(width: min(maxW, widest), height: height)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
-        for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
-            if x + s.width > bounds.maxX && x > bounds.minX { x = bounds.minX; y += rowH + spacing; rowH = 0 }
-            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
-            x += s.width + spacing; rowH = max(rowH, s.height)
+        var y = bounds.minY
+        for r in rows(subviews, maxW: bounds.width) {
+            var x = bounds.minX
+            for (i, s) in r.items {
+                subviews[i].place(at: CGPoint(x: x, y: centred ? y + (r.height - s.height) / 2 : y), proposal: ProposedViewSize(s))
+                x += s.width + spacing
+            }
+            y += r.height + spacing
         }
     }
 }

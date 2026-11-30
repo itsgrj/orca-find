@@ -128,6 +128,7 @@ enum Snapshot {
         }
         if args.contains("--captures-only") { runCaptures(outDir); return }
         if args.contains("--design") { DesignSnapshots.run(outDir); return }
+        if args.contains("--stress") { StressSnapshots.run(outDir); return }
         let state = AppState.shared
         let prefs = Preferences.shared
         let wasOnboarded = prefs.onboarded

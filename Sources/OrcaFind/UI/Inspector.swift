@@ -56,7 +56,7 @@ struct InspectorPanel: View {
                     }.buttonStyle(.plainHand).padding(12)
                 }
             case .documents:
-                Thumb(item: item, size: 600, mode: .page).frame(height: 240).background(Color.white)
+                Thumb(item: item, size: 600, mode: .document).frame(height: 240).background(Color.white)
             case .images:
                 Thumb(item: item, size: 600, mode: .fit).frame(height: 200).background(DS.surface2)
             default:

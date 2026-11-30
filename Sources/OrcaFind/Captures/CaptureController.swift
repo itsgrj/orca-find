@@ -1190,17 +1190,31 @@ struct CaptureThumb: View {
     @State private var image: NSImage?
 
     var body: some View {
-        ZStack {
-            DS.surface2
-            if let image {
-                if fit { Image(nsImage: image).resizable().interpolation(.high).scaledToFit() }
-                else { Image(nsImage: image).resizable().interpolation(.high).scaledToFill() }
+        // The picture never decides the size of its box: odd shapes (very wide, very tall) fill or fit
+        // the box they're given instead of stretching it.
+        DS.surface2
+            .overlay {
+                if let image {
+                    if fit { fitted(image) }
+                    else { Image(nsImage: image).resizable().interpolation(.high).scaledToFill() }
+                }
             }
-        }
+            .clipped()
         .task(id: id) {
             let id = id, px = maxPixel
             image = await Task.detached(priority: .userInitiated) { CaptureThumbs.image(id, maxPixel: px) }.value
         }
+    }
+
+    /// Shown whole, but never blown up past its own size into a blur. A tiny picture (an icon) is shown
+    /// a little bigger with sharp pixels, so it's visible without going soft.
+    private func fitted(_ image: NSImage) -> some View {
+        let s = image.size
+        let natural = max(s.width, s.height) < CGFloat(maxPixel)   // not shrunk on loading: this is its real size
+        let tiny = max(s.width, s.height) < 100
+        let limit: CGFloat = natural ? (tiny ? 4 : 1) : .infinity
+        return Image(nsImage: image).resizable().interpolation(tiny ? .none : .high).scaledToFit()
+            .frame(maxWidth: s.width * limit, maxHeight: s.height * limit)
     }
 }
 

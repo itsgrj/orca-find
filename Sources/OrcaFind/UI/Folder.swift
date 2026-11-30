@@ -7,7 +7,9 @@ struct Thumb: View {
     let item: FileItem
     var size: CGFloat
     var mode: Mode = .fill
-    enum Mode { case fill, fit, page }
+    /// `.document`: a page picture fills the width from the top (like `.page`); a file that only has its
+    /// icon shows that icon whole, centred on a grey square, instead of a cropped page.
+    enum Mode { case fill, fit, page, document }
 
     @State private var image: NSImage?
 
@@ -22,9 +24,16 @@ struct Thumb: View {
 
     var body: some View {
         Group {
-            if let image {
+            if let image, mode == .document, ThumbnailCache.shared.isIcon(item, size: size) {
+                GeometryReader { geo in
+                    Image(nsImage: image).resizable().interpolation(.medium).aspectRatio(contentMode: .fit)
+                        .frame(width: geo.size.width * 0.7, height: geo.size.height * 0.7)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .background(DS.surface2)
+            } else if let image {
                 // Color.clear takes the parent's frame; the image fills/fits it without a GeometryReader.
-                Color.clear.overlay(alignment: mode == .page ? .top : .center) {
+                Color.clear.overlay(alignment: mode == .page || mode == .document ? .top : .center) {
                     Image(nsImage: image).resizable().interpolation(.medium)
                         .aspectRatio(contentMode: mode == .fit ? .fit : .fill)
                 }

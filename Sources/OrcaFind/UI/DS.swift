@@ -573,3 +573,21 @@ enum FontLoader {
         if NSFont(name: DS.pixelName, size: 12) == nil { NSLog("OrcaFind: Geist Pixel font not available, falling back to system font") }
     }
 }
+
+/// A row that scrolls sideways when it's wider than the space, with its right edge fading out so it's
+/// clear there's more (never a chip chopped in half by a hard edge). The end of the row scrolls clear of the fade.
+struct FadingRow<Content: View>: View {
+    var fade: CGFloat = 36
+    @ViewBuilder var content: Content
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            content.padding(.trailing, fade)
+        }
+        .mask(
+            HStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: fade)
+            }
+        )
+    }
+}

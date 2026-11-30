@@ -954,13 +954,19 @@ struct MenuToastView: View {
     private var ui = MenuUI.shared
     var body: some View {
         HStack(spacing: 10) {
-            Text(ui.toast?.message ?? "").font(DS.bodySM).foregroundStyle(MenuLook.text).lineLimit(1).truncationMode(.middle)
+            // Up to three lines, so a long file name doesn't push out what happened ("…to the Trash").
+            // (Cutting in the middle only works on one line; over several lines it mis-measures the height.)
+            Text(ui.toast?.message ?? "").font(DS.bodySM).foregroundStyle(MenuLook.text)
+                .lineLimit(3).fixedSize(horizontal: false, vertical: true)
             if let undo = ui.toast?.undo {
                 Button("Undo") { MenuBarController.shared.hideToast(); undo() }
-                    .buttonStyle(.plainHand).font(DS.bodySM).foregroundStyle(DS.link).handCursor()
+                    .buttonStyle(.plainHand).font(DS.bodySM).foregroundStyle(DS.link).handCursor().fixedSize()
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
+        // The toast window takes this view's natural size, which is measured on one line. A long message
+        // gets the full width up front so its second line is counted (and not cut off at the bottom).
+        .frame(width: (ui.toast?.message.count ?? 0) > 44 ? 380 : nil)
         .frame(maxWidth: 380)
         .modifier(MenuChrome(radius: 12))
     }

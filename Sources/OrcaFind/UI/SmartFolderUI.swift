@@ -469,19 +469,18 @@ struct SmartFolderRules: View {
     var body: some View {
         let canRemove = folder.rules.count > 1
         let newCount = state.folderSeenBefore.map { seen in state.visibleItems.lazy.filter { SmartFolder.arrival($0) > seen }.count } ?? 0
-        HStack(spacing: 6) {
+        // Wraps onto more lines so no rule is hidden past the edge; one very long rule cuts short with "…".
+        FlowLayout(spacing: 6, centred: true) {
             PixelLabel(folder.matchAll || folder.rules.count == 1 ? "Rules" : "Any of")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(folder.rules) { r in
-                        Chip(label: r.summary(sources: state.homeStats.sources), symbol: r.field.symbol, style: .understood,
-                             onRemove: canRemove ? { state.removeRule(r.id, from: folder.id) } : nil)
-                    }
-                }
+            ForEach(folder.rules) { r in
+                let summary = r.summary(sources: state.homeStats.sources)
+                Chip(label: summary, symbol: r.field.symbol, style: .understood,
+                     onRemove: canRemove ? { state.removeRule(r.id, from: folder.id) } : nil)
+                    .help(summary)
             }
-            .fixedSize(horizontal: false, vertical: true)
             if newCount > 0 { Badge("\(newCount) new since you last looked", tone: .info) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

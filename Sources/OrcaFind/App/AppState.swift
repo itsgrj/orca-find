@@ -605,8 +605,10 @@ final class AppState {
         if let last = suggestionsBuilt, Date().timeIntervalSince(last) < 20 * 60 { return }
         let items = index.items
         let stats = homeStats
+        // Screenshot runs use the same pick every time, so their pictures can be compared.
+        let seed: UInt64 = Snapshot.requested ? 7 : .random(in: 0 ... .max)
         suggestionsTask = Task { @MainActor in
-            let list = await Task.detached(priority: .utility) { Suggestions.build(items: items, stats: stats) }.value
+            let list = await Task.detached(priority: .utility) { Suggestions.build(items: items, stats: stats, seed: seed) }.value
             self.suggestionsTask = nil
             self.suggestionsBuilt = Date()
             guard list != self.suggestions else { return }

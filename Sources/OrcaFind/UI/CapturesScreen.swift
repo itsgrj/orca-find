@@ -143,7 +143,7 @@ struct CapturesScreen: View {
 
     @ViewBuilder private var chips: some View {
         if query.isEmpty {
-            ScrollView(.horizontal) {
+            FadingRow {
                 HStack(spacing: 6) {
                     if let f = state.capturesFolder {
                         // T2: tags used in this folder.
@@ -177,7 +177,6 @@ struct CapturesScreen: View {
                     }
                 }
             }
-            .scrollIndicators(.never)
         }
     }
 
@@ -572,7 +571,22 @@ struct CaptureDetailScreen: View {
                 topRow(c)
                 HStack(alignment: .top, spacing: 20) {
                     picture(c)
-                    ScrollView { side(c) }.scrollIndicators(.never).frame(width: 380)
+                    // The title stays put; only the boxes under it scroll. A very long title stops at
+                    // three lines with "…" (the whole title shows on hover).
+                    VStack(alignment: .leading, spacing: 2) {
+                        if !c.title.isEmpty {
+                            Text(c.title).font(DS.headingMD).foregroundStyle(DS.text).textSelection(.enabled)
+                                .lineLimit(3).truncationMode(.tail).help(c.title)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        // Boxes fade out as they slide under the title instead of being cut by a hard line.
+                        ScrollView { side(c).padding(.top, 10) }.scrollIndicators(.never)
+                            .mask(VStack(spacing: 0) {
+                                LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom).frame(height: 10)
+                                Rectangle()
+                            })
+                    }
+                    .frame(width: 380)
                 }
             }
             .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 24)
@@ -646,8 +660,6 @@ struct CaptureDetailScreen: View {
 
     @ViewBuilder private func side(_ c: Capture) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(c.title).font(DS.headingMD).foregroundStyle(DS.text).textSelection(.enabled)
-
             box {
                 HStack {
                     Text(c.noteTyped ? "What you typed" : "What you said").font(DS.bodySM).foregroundStyle(DS.text)

@@ -28,7 +28,7 @@ struct DownloadsScreen: View {
                                message: "Files you download from the web, Gmail, Slack and other apps show up here, grouped by where they came from.")
                         .frame(maxWidth: .infinity)
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
+                    FadingRow {
                         HStack(spacing: 16) {
                             ForEach(sources) { s in
                                 let items = stats.sourceItems[s.id] ?? []
@@ -433,6 +433,9 @@ struct TidyScreen: View {
         let size = f.total[kind] ?? 0
         let checking = tidy.isChecking(kind)
         let locked = kind == .mailAttachments && tidy.mailNeedsAccess
+        let countLabel = Text(checking ? "Still looking…" : locked ? "Needs Full Disk Access" : count == 0 ? "All clear"
+                              : (dupKind != nil ? Fmt.plural(f.groups[kind] ?? 0, "group") : Fmt.plural(count, "file")))
+            .font(DS.bodySM).foregroundStyle(DS.text2).lineLimit(1)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 ToneIcon(symbol: kind.symbol, tone: tones[kind] ?? .neutral, size: 36)
@@ -445,32 +448,20 @@ struct TidyScreen: View {
                 if checking { ProgressView().controlSize(.small) } else { Text(size > 0 ? Fmt.size(size) : "—").font(DS.stat).foregroundStyle(DS.text) }
             }
             HStack(spacing: 10) {
-                HStack(spacing: -10) {
-                    ForEach(items) { i in
-                        Group {
-                            if i.rootName == "Library" {
-                                Image(nsImage: FileIcons.icon(i.path)).resizable().scaledToFit().padding(4)
-                            } else {
-                                Thumb(item: i, size: 88, mode: i.category == .images || i.category == .videos ? .fill : .fit)
-                            }
-                        }
-                        .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 9))
-                        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(DS.surface, lineWidth: 2))
-                        // Shadow on the white tile only, not on the picture and its border separately.
-                        .background(RoundedRectangle(cornerRadius: 9).fill(Color.white).shadow(color: .black.opacity(0.12), radius: 2, y: 1))
-                    }
+                // In a narrow window show fewer pictures, so the count and Review never get squeezed.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { thumbs(items); countLabel }
+                    HStack(spacing: 10) { thumbs(Array(items.prefix(2))); countLabel }
+                    countLabel
                 }
-                Text(checking ? "Still looking…" : locked ? "Needs Full Disk Access" : count == 0 ? "All clear"
-                     : (dupKind != nil ? Fmt.plural(f.groups[kind] ?? 0, "group") : Fmt.plural(count, "file")))
-                    .font(DS.bodySM).foregroundStyle(DS.text2)
-                Spacer()
+                Spacer(minLength: 0)
                 if locked {
                     Button("Allow…") { Onboarding.openFullDiskAccess() }.buttonStyle(.secondary)
                 } else {
                     Button("Review") {
                         if let dupKind { state.dupes.focus = dupKind; state.navigate(.duplicates) } else { state.navigate(.cleanUpReview(kind)) }
                     }
-                    .buttonStyle(.secondary).disabled(count == 0 || checking)
+                    .buttonStyle(.secondary).fixedSize().disabled(count == 0 || checking)
                 }
             }
             // Same height with or without thumbnails, so "All clear" cards line up with the rest.
@@ -481,6 +472,25 @@ struct TidyScreen: View {
             if kind.isSafe && count > 0 && !checking {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 14)).foregroundStyle(DS.Tone.success.fg).padding(8)
                     .help("Ticked for you when you review")
+            }
+        }
+    }
+
+    /// The little overlapping pictures at the bottom of a Tidy card.
+    private func thumbs(_ items: [FileItem]) -> some View {
+        HStack(spacing: -10) {
+            ForEach(items) { i in
+                Group {
+                    if i.rootName == "Library" {
+                        Image(nsImage: FileIcons.icon(i.path)).resizable().scaledToFit().padding(4)
+                    } else {
+                        Thumb(item: i, size: 88, mode: i.category == .images || i.category == .videos ? .fill : .fit)
+                    }
+                }
+                .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(DS.surface, lineWidth: 2))
+                // Shadow on the white tile only, not on the picture and its border separately.
+                .background(RoundedRectangle(cornerRadius: 9).fill(Color.white).shadow(color: .black.opacity(0.12), radius: 2, y: 1))
             }
         }
     }
