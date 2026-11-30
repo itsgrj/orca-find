@@ -148,7 +148,9 @@ final class DropShelfController: NSObject {
         p.backgroundColor = .clear
         p.hasShadow = notchHeight == 0
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle, .stationary]
-        let host = FirstMouseHostingView(rootView: DropShelfView(notch: notchHeight, openedByDrag: trigger == .drag)
+        ShelfDrop.shared.frames = [:]
+        ShelfDrop.shared.over = nil
+        let host = ShelfHostingView(rootView: DropShelfView(notch: notchHeight, openedByDrag: trigger == .drag)
             .environment(AppState.shared)
             .focusEffectDisabled()
             .fixedSize())
@@ -242,8 +244,9 @@ struct DropShelfView: View {
     var initialSelected: Set<String> = []
 
     @Environment(AppState.self) private var state
-    @State private var overHolding = false
-    @State private var overFolder: URL?
+    private var drop = ShelfDrop.shared
+    private var overHolding: Bool { drop.over == .holding }
+    private var overFolder: URL? { if case .folder(let u) = drop.over { u } else { nil } }
     /// The stack shown open, remembered by its files: it's whichever stack still holds any of them.
     @State private var openMembers: Set<String> = []
     @State private var selected: Set<String> = []
@@ -293,6 +296,7 @@ struct DropShelfView: View {
         .onAppear {
             if !initialOpen.isEmpty { openMembers = Set(initialOpen); selected = initialSelected }
         }
+        .coordinateSpace(.named(ShelfDrop.space))
     }
 
     private func holdingSize(_ open: [String]?) -> CGSize {
@@ -393,10 +397,7 @@ struct DropShelfView: View {
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(overHolding ? 0.14 : 0.06)))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
             .strokeBorder(overHolding ? Color.accentColor : Color.primary.opacity(0.18), style: StrokeStyle(lineWidth: overHolding ? 2 : 1, dash: stacks.isEmpty ? [5, 4] : [])))
-        .onDrop(of: [.fileURL], isTargeted: $overHolding) { providers in
-            Task { @MainActor in DropShelfController.shared.hold(await FileDrop.urls(from: providers)) }
-            return true
-        }
+        .modifier(ShelfDropArea(target: .holding))
     }
 
     private func openGrid(_ open: [String]) -> some View {
@@ -419,13 +420,15 @@ struct DropShelfView: View {
                 let kind = pv?.items.first?.category ?? .documents
                 GlassFolder(title: FileManager.default.displayName(atPath: folder.path),
                             meta: pv.map { "\(Fmt.count($0.count)) items" } ?? "",
-                            palette: .of(kind), style: .of(kind), items: pv?.items ?? [], width: Self.closedHeight * 200 / 168)
-                    .scaleEffect(overFolder == folder ? 1.06 : 1)
+                            palette: .of(kind), style: .of(kind), items: pv?.items ?? [], width: Self.closedHeight * 200 / 168) {
+                    // A click opens the folder in OrcaFind, like a pinned folder in the Library.
+                    DropShelfController.shared.hide()
+                    MenuBarController.shared.openApp { AppState.shared.navigate(.folder(folder.path)) }
+                }
+                .help("Open in OrcaFind")
+                .scaleEffect(overFolder == folder ? 1.06 : 1)
                     .animation(.spring(duration: 0.2), value: overFolder)
-                    .onDrop(of: [.fileURL], isTargeted: Binding(get: { overFolder == folder }, set: { overFolder = $0 ? folder : (overFolder == folder ? nil : overFolder) })) { providers in
-                        Task { @MainActor in DropShelfController.shared.put(await FileDrop.urls(from: providers), in: folder) }
-                        return true
-                    }
+                    .modifier(ShelfDropArea(target: .folder(folder)))
             }
         }
     }
@@ -682,4 +685,83 @@ private final class ClosureMenuItem: NSMenuItem {
     }
     required init(coder: NSCoder) { fatalError() }
     @objc private func fire() { run() }
+}
+
+
+/// Where a file dragged over the shelf would land. The shelf takes drops itself, in AppKit, rather than with SwiftUI's
+/// `.onDrop`: under Liquid Glass (the shelf on a screen without a notch, macOS 26) `.onDrop` never hears the drag at
+/// all, so files dropped on Holding or a folder were silently ignored.
+@MainActor @Observable
+final class ShelfDrop {
+    static let shared = ShelfDrop()
+    static let space = "orcafind.shelf"
+    enum Target: Hashable { case holding, folder(URL) }
+    /// What the drag is over right now (lights it up).
+    var over: Target?
+    /// Each target's frame in the shelf's own coordinates (top-left origin), kept current by `ShelfDropArea`.
+    @ObservationIgnored var frames: [Target: CGRect] = [:]
+
+    func target(at point: CGPoint) -> Target? {
+        // Folders first: they grow a little when hovered and sit beside Holding, never inside it.
+        frames.first { if case .folder = $0.key { $0.value.contains(point) } else { false } }?.key
+            ?? (frames[.holding]?.contains(point) == true ? .holding : nil)
+    }
+
+    func drop(_ urls: [URL], on target: Target) {
+        guard !urls.isEmpty else { return }
+        switch target {
+        case .holding: DropShelfController.shared.hold(urls)
+        case .folder(let folder): DropShelfController.shared.put(urls, in: folder)
+        }
+    }
+}
+
+/// Marks a view as a drop target on the shelf by reporting where it is. Nothing is removed when a view goes away:
+/// the shelf is rebuilt each time it opens, and the old one going away arrives after the new one has reported, so
+/// clearing then wiped out the new shelf's targets. `makePanel` starts each shelf with none instead.
+private struct ShelfDropArea: ViewModifier {
+    let target: ShelfDrop.Target
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(ShelfDrop.space)) } action: { ShelfDrop.shared.frames[target] = $0 }
+    }
+}
+
+/// The shelf's hosting view: takes the first click, and takes file drops for Holding and the folders.
+final class ShelfHostingView<V: View>: NSHostingView<V> {
+    required init(rootView: V) {
+        super.init(rootView: rootView)
+        registerForDraggedTypes([.fileURL])
+    }
+    @MainActor required dynamic init?(coder: NSCoder) { fatalError() }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    private func target(_ info: any NSDraggingInfo) -> ShelfDrop.Target? { target(windowPoint: info.draggingLocation) }
+    func target(windowPoint: NSPoint) -> ShelfDrop.Target? {
+        let p = convert(windowPoint, from: nil)
+        return ShelfDrop.shared.target(at: CGPoint(x: p.x, y: isFlipped ? p.y : bounds.height - p.y))
+    }
+    private func urls(_ info: any NSDraggingInfo) -> [URL] {
+        info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    }
+    private func track(_ info: any NSDraggingInfo) -> NSDragOperation {
+        let t = urls(info).isEmpty ? nil : target(info)
+        if ShelfDrop.shared.over != t { ShelfDrop.shared.over = t }
+        // Always "copy" to the app the drag came from, so it never removes anything itself: OrcaFind does any moving.
+        return t == nil ? [] : .copy
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { track(sender) }
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { track(sender) }
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { ShelfDrop.shared.over = nil }
+    override func draggingEnded(_ sender: any NSDraggingInfo) { ShelfDrop.shared.over = nil }
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        defer { ShelfDrop.shared.over = nil }
+        guard let t = target(sender) else { return false }
+        let files = urls(sender)
+        // After the drag has finished, so Finder isn't kept waiting while files move.
+        DispatchQueue.main.async { ShelfDrop.shared.drop(files, on: t) }
+        return !files.isEmpty
+    }
 }

@@ -147,6 +147,9 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     // MARK: Drops on the icon
 
     func dragEntered() {
+        // On a screen without a notch the Drop Shelf already hangs right here: opening this panel too would put
+        // it on top of the shelf (it sits a level higher) and take the drop meant for Holding.
+        if DropShelfController.shared.isVisible { return }
         close()
         if dropPanel == nil { dropPanel = makePanel(MenuDropPanel(), key: false) }
         guard let p = dropPanel else { return }
