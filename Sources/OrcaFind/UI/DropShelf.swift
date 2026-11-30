@@ -244,7 +244,7 @@ struct DropShelfView: View {
     var initialSelected: Set<String> = []
 
     @Environment(AppState.self) private var state
-    private var drop = ShelfDrop.shared
+    private var drop: ShelfDrop { ShelfDrop.shared }
     private var overHolding: Bool { drop.over == .holding }
     private var overFolder: URL? { if case .folder(let u) = drop.over { u } else { nil } }
     /// The stack shown open, remembered by its files: it's whichever stack still holds any of them.
