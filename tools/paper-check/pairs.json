@@ -22,9 +22,9 @@
     "Onboarding · 1 Welcome": "o01-onboarding",
     "Onboarding · 2 Private AI": "o02-onboarding-ai",
     "Smart folder · Rules sheet (long)": "st-panel-rules-sheet-long",
-    "Preview · Photo with tools": null,
-    "Preview · PDF with tools": null,
-    "Preview · Video · Trim": null
+    "Preview · Photo with tools": "e01-editor-photo",
+    "Preview · PDF with tools": "e02-editor-pdf",
+    "Preview · Video · Trim": "e03-editor-video-trim"
   },
   "11 Screens · Dark": {
     "Home": "m01-home-dark",
@@ -47,10 +47,10 @@
     "Settings · Privacy · Dark": "s-privacy-dark",
     "Onboarding · 1 Welcome · Dark": "o01-onboarding-dark",
     "Onboarding · 2 Private AI": "o02-onboarding-ai-dark",
-    "Smart folder · Rules sheet (long) · Dark": null,
-    "Preview · Photo with tools · Dark": null,
-    "Preview · PDF with tools · Dark": null,
-    "Preview · Video · Trim · Dark": null
+    "Smart folder · Rules sheet (long) · Dark": "st-panel-rules-sheet-long-dark",
+    "Preview · Photo with tools · Dark": "e01-editor-photo-dark",
+    "Preview · PDF with tools · Dark": "e02-editor-pdf-dark",
+    "Preview · Video · Trim · Dark": "e03-editor-video-trim-dark"
   },
   "12 Screens · Smallest window": {
     "Home · 1080 × 720": "st-home-small",

@@ -1,8 +1,11 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "notes": [
-    { "symbol": "arrow.down.circle", "title": "Orca updates itself", "detail": "When a better version is ready, Orca tells you and updates in one click. It never interrupts you: updates go in when you quit." },
-    { "symbol": "menubar.rectangle", "title": "A clearer menu bar list", "detail": "On macOS 26 the menu bar list has the new Mac glass look and stays easy to read over any window." },
-    { "symbol": "checkmark.circle", "title": "No more blue outlines", "detail": "Clicking around Orca no longer draws blue rings around buttons and fields." }
+    { "symbol": "tray.and.arrow.down", "title": "A Drop Shelf for your files", "detail": "Drag files to the top of the screen to hold them while you work. Each drop stays together as a stack you can drag on whole, or open and pick from." },
+    { "symbol": "doc.on.doc", "title": "Copy with details", "detail": "One paste carries the picture with what you said, its links and tags written underneath, so it arrives whole in a chat, an email or a doc." },
+    { "symbol": "waveform", "title": "Voice notes that understand you", "detail": "Orca fixes misheard names and follows corrections like “no, I mean Friday”, so your notes say what you meant." },
+    { "symbol": "pencil", "title": "Captures you can tidy up", "detail": "Rename a capture, read long titles and links in full, open a link right where it's shown, and see how many captures a collection holds." },
+    { "symbol": "photo", "title": "Find photos by describing them", "detail": "Describe a photo in your own words and Orca finds it more accurately than before." },
+    { "symbol": "magnifyingglass", "title": "Search your whole home folder", "detail": "Search now looks everywhere in your home folder, and the menu bar list shows every new file, not only downloads." }
   ]
 }

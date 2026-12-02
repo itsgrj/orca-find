@@ -54,6 +54,7 @@ enum StressSnapshots {
             }
         }
         func reset() {
+            CaptureDetailScreen.renameOnAppear = nil
             state.searchText = ""; state.selection = []; state.showInspector = false; state.toast = nil
             state.filters = BrowserFilters(); prefs.viewMode = .grid
             state.capturesFolder = nil; state.capturesTag = nil; state.capturesQuery = ""
@@ -100,6 +101,10 @@ enum StressSnapshots {
                 ("st-captures-collection-long", false, { state.capturesFolder = .collection(Nasty.collection); state.navigate(.captures) }),
                 ("st-captures-tag-long", false, { state.capturesTag = Nasty.longTag; state.navigate(.captures) }),
                 ("st-captures-search-none", false, { state.navigate(.captures); state.capturesQuery = Nasty.unbreakable }),
+                // Renaming the title: the box grows with the words.
+                ("st-capture-renaming", false, {
+                    if let c = capture(Nasty.longTitle) { CaptureDetailScreen.renameOnAppear = c.id; state.navigate(.capture(c.id)) }
+                }),
             ]
             // A detail page for every nasty capture.
             for (slug, title) in Nasty.captureTitles {
@@ -169,6 +174,25 @@ enum StressSnapshots {
                 var draft = FolderDraft(folder: SmartFolder(name: Nasty.folderName, rules: Nasty.manyRules), isNew: false)
                 draft.description = Nasty.longNote
                 await shot(SmartFolderSheet(draft: draft), "st-panel-rules-sheet-long", NSSize(width: 840, height: 590))
+                await shot(SmartFolderSheet(draft: draft), "st-panel-rules-sheet-long-dark", NSSize(width: 840, height: 590), dark: true)
+            }
+            // Copy with details cards: the picture with what was said written underneath (chat apps drop text pasted with a picture).
+            if want("st-aicard") {
+                for (slug, title) in Nasty.captureTitles {
+                    if let c = capture(title), let png = AICard.png(for: c) { try? png.write(to: outDir.appendingPathComponent("st-aicard-\(slug).png")) }
+                }
+                // The case from the user's screenshot (2 Dec): a small dashboard grab, a spoken question, one link.
+                var c = Capture(id: "stress-aicard-small", created: reference)
+                c.title = "WORK: Academy Website Analytics"
+                c.note = "What exactly do we mean by catalog views and what's the rationale behind the need for tracking catalog views?"
+                c.pageURL = "https://claude.ai/artifact/2f6c1e8a-9b3d-4c2e-8f1a-3jRDQbhNGTLVA#top"; c.sourceApp = "Dia"
+                c.collection = "User Academy SEO dashboard"; c.addTag("academy", origin: "orca"); c.addTag("seo", origin: "orca")
+                let ctx = CGContext(data: nil, width: 608, height: 412, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                ctx.setFillColor(NSColor(hex: 0x262626).cgColor); ctx.fill(CGRect(x: 0, y: 0, width: 608, height: 412))
+                if let img = ctx.makeImage(), let png = AICard.render(c, picture: img)?.representation(using: .png, properties: [:]) {
+                    try? png.write(to: outDir.appendingPathComponent("st-aicard-small-screenshot.png"))
+                }
             }
             print("stress snapshots written to \(outDir.path)")
             exit(0)
@@ -207,6 +231,8 @@ enum StressSnapshots {
             ("wide-picture", "Very wide banner"),
             ("tiny-picture", "Tiny icon"),
             ("many-tags", "Forty tags"),
+            // The user's screenshot (2 Dec): a voice note, one link, a collection of a few.
+            ("academy", "WORK: Academy Website Analytics"),
         ]
     }
 
@@ -234,6 +260,8 @@ enum StressSnapshots {
                 c.collection = Nasty.collection; c.collectionPhrase = "put it in the competitor research collection"
                 c.reminderDate = reference.addingTimeInterval(3 * 86_400); c.reminderPhrase = "remind me to check whether they also changed the free trial length"
                 for t in Nasty.tags { c.addTag(t, origin: t.count % 2 == 0 ? "orca" : "said") }
+                c.audioSeconds = 167   // a voice note: the player shows (an empty file stands in for the recording)
+                FileManager.default.createFile(atPath: c.audioURL.path, contents: Data())
             case "unbreakable":
                 c.note = Nasty.unbreakable; c.ocr = Nasty.unbreakable; c.sourceApp = Nasty.unbreakable
                 c.pageURL = Nasty.longURL; c.collection = Nasty.unbreakable
@@ -246,6 +274,14 @@ enum StressSnapshots {
             case "tall-picture": size = (w: 400, h: 6000); c.note = "The whole page, top to bottom."
             case "wide-picture": size = (w: 6000, h: 220); c.note = "Banner."
             case "tiny-picture": size = (w: 12, h: 12); c.note = "Favicon."
+            case "academy":
+                size = (w: 608, h: 412)
+                c.note = "What exactly do we mean by catalog views and what's the rationale behind the need for tracking catalog views?"
+                c.pageURL = "https://claude.ai/artifact/2f6c1e8a-9b3d-4c2e-8f1a-3jRDQbhNGTLVA#top"; c.sourceApp = "Dia"
+                c.collection = "User Academy SEO dashboard"
+                c.addTag("academy", origin: "orca"); c.addTag("seo", origin: "orca")
+                c.audioSeconds = 33
+                FileManager.default.createFile(atPath: c.audioURL.path, contents: Data())
             case "many-tags":
                 c.note = "Lots of tags."
                 for n in 0..<40 { c.addTag(n % 3 == 0 ? "tag-number-\(n)-with-words" : "t\(n)", origin: n % 2 == 0 ? "orca" : "you") }
@@ -262,6 +298,7 @@ enum StressSnapshots {
             c.note = n % 3 == 0 ? Nasty.longNote : "Short note \(n)."
             c.width = 900; c.height = n % 2 == 0 ? 600 : 1400
             if n % 5 == 0 { c.collection = Nasty.collection }
+            else if n % 7 == 1 { c.collection = "User Academy SEO dashboard" }   // so its stack has a few pictures
             _ = CaptureStore.writePNG(picture(c.width, c.height, [0x334155, 0x166534, 0x9D174D][n % 3]), to: c.imageURL)
             CaptureStore.shared.save(c)
         }

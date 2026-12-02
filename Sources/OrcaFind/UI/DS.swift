@@ -164,6 +164,103 @@ extension ButtonStyle where Self == PButtonStyle {
     static var critical: PButtonStyle { PButtonStyle(kind: .critical) }
 }
 
+/// A quiet button inside a box (Edit, Open, Change…): grey at rest so it doesn't pull the eye from the content,
+/// brighter words on a soft fill while pointed at. Works for Buttons and Menus alike.
+struct GhostButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { GhostBody(configuration: configuration) }
+
+    private struct GhostBody: View {
+        let configuration: Configuration
+        @State private var hovering = false
+        var body: some View {
+            configuration.label
+                .font(DS.bodySM)
+                .lineLimit(1)
+                .foregroundStyle(hovering ? DS.text : DS.text2)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hovering ? DS.hover : .clear))
+                .opacity(configuration.isPressed ? 0.7 : 1)
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+                .handCursor()
+        }
+    }
+}
+
+extension ButtonStyle where Self == GhostButtonStyle {
+    static var ghost: GhostButtonStyle { GhostButtonStyle() }
+}
+
+/// Words with a trailing line icon, the label of a ghost button ("Edit ✎", "Open ↗").
+struct GhostLabel: View {
+    let title: String
+    let symbol: String
+    init(_ title: String, symbol: String) { self.title = title; self.symbol = symbol }
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(title).fixedSize()
+            Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
+        }
+    }
+}
+
+/// The heading of a box: a small line icon, then its name. Every box has one, so the column reads as one set.
+struct BoxTitle: View {
+    let title: String
+    let symbol: String
+    init(_ title: String, symbol: String) { self.title = title; self.symbol = symbol }
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .medium)).frame(width: 14)
+            Text(title).font(DS.bodySM)
+        }
+        .foregroundStyle(DS.text)
+    }
+}
+
+/// A scroll area under a pinned header. Content softens as it slides under the top edge, and the bottom edge
+/// fades out while there's more below (the Mac's scroll-edge style), so a box is never chopped by a hard line.
+/// At the very end the fade goes away and the last box shows whole.
+struct FadeScrollView<Content: View>: View {
+    var topFade: CGFloat
+    var bottomFade: CGFloat
+    var content: Content
+    init(topFade: CGFloat = 10, bottomFade: CGFloat = 56, @ViewBuilder content: () -> Content) {
+        self.topFade = topFade; self.bottomFade = bottomFade; self.content = content()
+    }
+    /// Where the content ends and where the visible area ends, both measured in the window.
+    @State private var contentBottom: CGFloat = 0
+    @State private var visibleBottom: CGFloat = 0
+    private var moreBelow: Bool { contentBottom > visibleBottom + 1 }
+
+    var body: some View {
+        GeometryReader { outer in
+            let bottom = outer.frame(in: .global).maxY
+            // Read straight into state: a preference doesn't make it out of a Mac ScrollView.
+            ScrollView {
+                content.background(GeometryReader { g in
+                    let end = g.frame(in: .global).maxY
+                    Color.clear.onAppear { contentBottom = end }.onChange(of: end) { _, e in contentBottom = e }
+                })
+            }
+            .scrollIndicators(.never)
+            .onAppear { visibleBottom = bottom }
+            .onChange(of: bottom) { _, b in visibleBottom = b }
+        }
+        .mask(VStack(spacing: 0) {
+            LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom).frame(height: topFade)
+            Rectangle()
+            LinearGradient(stops: [.init(color: .black, location: 0),
+                                   .init(color: .black.opacity(moreBelow ? 0.15 : 1), location: 0.65),
+                                   .init(color: .black.opacity(moreBelow ? 0 : 1), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: bottomFade)
+        })
+        .animation(.easeOut(duration: 0.15), value: moreBelow)
+    }
+}
+
 /// Pointing-hand cursor while hovering a clickable control. `onContinuousHover` re-asserts the
 /// cursor on every move (AppKit cursor rects would otherwise reset it), and resets to the arrow
 /// on exit — no push/pop, so it can't get stuck if the view disappears mid-hover.

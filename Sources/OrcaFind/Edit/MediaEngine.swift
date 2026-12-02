@@ -93,8 +93,8 @@ struct AudioInfo {
 // MARK: - Engine
 
 enum MediaEngine {
-    /// The editor is being drawn offscreen by `--edit-snapshot`, where AVPlayerView can't be captured.
-    static let isSnapshotRun = CommandLine.arguments.contains("--edit-snapshot")
+    /// The editor is being drawn offscreen (`--edit-snapshot`, or the `--snapshot` screenshot sets), where AVPlayerView and PDFView can’t be captured.
+    static let isSnapshotRun = CommandLine.arguments.contains("--edit-snapshot") || CommandLine.arguments.contains("--snapshot")
 
     static func fourCC(_ code: FourCharCode) -> String {
         switch code {

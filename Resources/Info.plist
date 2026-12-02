@@ -21,7 +21,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.0</string>
+	<string>1.2.0</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -34,7 +34,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
@@ -57,20 +57,6 @@
 	<string>When you say “remind me…” while capturing, Orca adds it to Apple Reminders with a link back to the capture.</string>
 	<key>NSRemindersUsageDescription</key>
 	<string>When you say “remind me…” while capturing, Orca adds it to Apple Reminders with a link back to the capture.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>OrcaFind turns your spoken search into text, on your Mac whenever possible.</string>
-	<key>NSSupportsAutomaticTermination</key>
-	<false/>
-	<key>SUAutomaticallyUpdate</key>
-	<true/>
-	<key>SUEnableAutomaticChecks</key>
-	<true/>
-	<key>SUFeedURL</key>
-	<string>https://github.com/itsgrj/orca-find/releases/latest/download/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>IEz4Yaqhw8mj3YRNxrS5scNxc+CukXz9e7l5pxnwkpM=</string>
-	<key>SUScheduledCheckInterval</key>
-	<integer>86400</integer>
 	<key>NSServices</key>
 	<array>
 		<dict>
@@ -92,5 +78,19 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>OrcaFind turns your spoken search into text, on your Mac whenever possible.</string>
+	<key>NSSupportsAutomaticTermination</key>
+	<false/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/itsgrj/orca-find/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>IEz4Yaqhw8mj3YRNxrS5scNxc+CukXz9e7l5pxnwkpM=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>

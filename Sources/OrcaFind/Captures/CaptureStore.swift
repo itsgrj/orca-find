@@ -165,7 +165,7 @@ struct Capture: Identifiable, Hashable, Codable, Sendable {
         return f.string(from: d)
     }
 
-    /// Plain-text version for AI tools and "Copy for AI".
+    /// Plain-text version for AI tools and "Copy with details".
     var asText: String {
         var lines = ["# \(title.isEmpty ? "Capture" : title)"]
         let df = ISO8601DateFormatter()

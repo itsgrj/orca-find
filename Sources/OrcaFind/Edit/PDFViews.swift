@@ -19,7 +19,7 @@ struct PDFStage: View {
                 ReorderGrid(ws: ws)
             } else {
                 HStack(spacing: 0) {
-                    PDFKitView(ws: ws)
+                    if MediaEngine.isSnapshotRun { PDFStillPages(ws: ws) } else { PDFKitView(ws: ws) }
                     Rectangle().fill(DS.border).frame(width: 1)
                     PageRail(ws: ws).frame(width: 120)
                 }
@@ -36,6 +36,34 @@ struct PDFStage: View {
                 }
             }
         }
+    }
+}
+
+/// Stands in for PDFKit's view in offscreen screenshot runs, where its tiled pages come out blank:
+/// the current page and the top of the next, fitted and spaced the way `OrcaPDFView.fitPage` shows them.
+private struct PDFStillPages: View {
+    let ws: PDFWorkspace
+
+    var body: some View {
+        GeometryReader { geo in
+            let pages = (ws.current..<min(ws.current + 2, ws.doc?.pageCount ?? 0)).compactMap { ws.doc?.page(at: $0) }
+            let box = pages.first?.bounds(for: .cropBox) ?? CGRect(x: 0, y: 0, width: 612, height: 792)
+            let s = max(0.1, min((geo.size.width - 48) / box.width, (geo.size.height - 32) / box.height, 2.5))
+            let size = CGSize(width: (box.width * s).rounded(), height: (box.height * s).rounded())
+            VStack(spacing: 10) {
+                ForEach(Array(pages.enumerated()), id: \.offset) { _, page in
+                    Image(nsImage: page.thumbnail(of: CGSize(width: size.width * 2, height: size.height * 2), for: .cropBox))
+                        .resizable().frame(width: size.width, height: size.height)
+                        .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+                }
+            }
+            .padding(.top, 6)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+            .clipped()
+        }
+        .background(Color(nsColor: NSColor(name: nil) { a in
+            a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: 0x0E1116) : NSColor(hex: 0xF1F1F1)
+        }))
     }
 }
 

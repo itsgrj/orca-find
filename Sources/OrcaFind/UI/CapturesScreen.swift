@@ -490,7 +490,7 @@ struct CaptureMenu: View {
         if let link = capture.links.first, let url = URL(string: link) {
             Button("Open Link") { NSWorkspace.shared.open(url) }
         }
-        Button("Copy for AI (Picture + Details)") { CaptureActions.copyForAI(capture) }
+        Button("Copy with Details") { CaptureActions.copyForAI(capture) }
         Button("Copy Picture Only") { CaptureActions.copyImage(capture) }
         Button("Copy Details Only") { CaptureActions.copyText(capture) }
         Divider()
@@ -501,6 +501,8 @@ struct CaptureMenu: View {
 enum CaptureActions {
     /// Picture + note + links + source + text in the picture, as one clipboard item:
     /// image (PNG/TIFF), rich text (HTML with the picture inline) and plain text, so each app takes what it can.
+    /// Chat apps keep only the image when a paste holds an image and text, so the image is the AI card:
+    /// the picture with what you said, the links and tags written underneath (AICard).
     static func copyForAI(_ c: Capture) {
         let text = c.asText
         let item = NSPasteboardItem()
@@ -508,8 +510,9 @@ enum CaptureActions {
         var hasPicture = false
         if let png = try? Data(contentsOf: c.imageURL) {
             hasPicture = true
-            item.setData(png, forType: .png)
-            if let tiff = NSImage(data: png)?.tiffRepresentation { item.setData(tiff, forType: .tiff) }
+            let card = AICard.png(for: c) ?? png
+            item.setData(card, forType: .png)
+            if let tiff = NSImage(data: card)?.tiffRepresentation { item.setData(tiff, forType: .tiff) }
             let inline = CaptureStore.pngData(c.imageURL, maxPixel: 1600) ?? png
             let body = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\n", with: "<br>")
@@ -517,14 +520,11 @@ enum CaptureActions {
             item.setString(html, forType: .html)
         }
         NSPasteboard.general.clearContents()
-        var objects: [NSPasteboardWriting] = [item]
-        // The clip goes along as a file, for apps that take video.
-        if c.hasClip { objects.append(c.clipURL as NSURL) }
-        NSPasteboard.general.writeObjects(objects)
+        // No clip file: chat apps take the first file on the clipboard over the picture, and the card would be lost.
+        NSPasteboard.general.writeObjects([item])
         MainActor.assumeIsolated {
-            AppState.shared.showToast(c.hasClip ? "Copied the picture, the clip and everything about it"
-                                      : hasPicture ? "Copied the picture and everything about it — paste into Claude or any chat"
-                                                   : "Copied — paste it into any AI chat")
+            AppState.shared.showToast(hasPicture ? "Copied the picture with what you said — paste it into a chat, an email or a doc"
+                                                   : "Copied with details — paste it anywhere")
         }
     }
 
@@ -563,7 +563,13 @@ struct CaptureDetailScreen: View {
     @State private var addingTag = false
     /// Which capture's "Text Orca read" is opened in full. Keyed by id so it closes when you move to another capture.
     @State private var ocrOpenFor: String?
+    /// Which capture's title is being renamed (keyed by id, like ocrOpenFor).
+    @State private var renamingFor: String?
+    @State private var titleDraft = ""
+    @FocusState private var titleFocused: Bool
     @StateObject private var audio = AudioPlayback()
+    /// Opens the next capture shown with its title already in rename mode (the screenshot check uses it).
+    @MainActor static var renameOnAppear: String?
 
     var body: some View {
         if let c = library.capture(id) {
@@ -571,25 +577,16 @@ struct CaptureDetailScreen: View {
                 topRow(c)
                 HStack(alignment: .top, spacing: 20) {
                     picture(c)
-                    // The title stays put; only the boxes under it scroll. A very long title stops at
-                    // three lines with "…" (the whole title shows on hover).
+                    // The title stays put and wraps to as many lines as it needs (never "…"); only the boxes under it scroll.
                     VStack(alignment: .leading, spacing: 2) {
-                        if !c.title.isEmpty {
-                            Text(c.title).font(DS.headingMD).foregroundStyle(DS.text).textSelection(.enabled)
-                                .lineLimit(3).truncationMode(.tail).help(c.title)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        // Boxes fade out as they slide under the title instead of being cut by a hard line.
-                        ScrollView { side(c).padding(.top, 10) }.scrollIndicators(.never)
-                            .mask(VStack(spacing: 0) {
-                                LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom).frame(height: 10)
-                                Rectangle()
-                            })
+                        titleRow(c)
+                        FadeScrollView { side(c).padding(.top, 10) }
                     }
                     .frame(width: 380)
                 }
             }
             .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 24)
+            .onAppear { if Self.renameOnAppear == c.id { startRename(c) } }
             .onDisappear { audio.stop() }
         } else {
             EmptyState(symbol: "viewfinder", tag: "Context Capture", title: "This capture is gone", message: "It may have been deleted.")
@@ -611,11 +608,15 @@ struct CaptureDetailScreen: View {
                     .buttonStyle(.plainHand).handCursor()
             }
             Spacer()
-            if let link = c.links.first, let url = URL(string: link) {
-                Button("Open link") { NSWorkspace.shared.open(url) }.buttonStyle(.secondary)
+            // Opening a link lives in the Links box, next to the link itself.
+            Button { CaptureActions.copyForAI(c) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "doc.on.doc").font(.system(size: 11, weight: .medium))
+                    Text("Copy with details")
+                }
             }
-            Button("Copy for AI") { CaptureActions.copyForAI(c) }.buttonStyle(.secondary)
-                .help("Copies the picture with what you said, the links and the text in it — paste into Claude or any chat")
+            .buttonStyle(.secondary).fixedSize()
+            .help("Copies the picture with what you said, the links and tags written underneath — paste it into a chat, an email or a doc")
             Menu {
                 Button("Copy Picture Only") { CaptureActions.copyImage(c) }
                 Button("Copy Details Only") { CaptureActions.copyText(c) }
@@ -632,6 +633,61 @@ struct CaptureDetailScreen: View {
             } label: { Image(systemName: "ellipsis").frame(width: 26, height: 22) }
                 .menuStyle(.button).buttonStyle(.secondary).menuIndicator(.hidden).fixedSize()
         }
+    }
+
+    /// The title, whole (it wraps, never "…"), with a pencil to rename it. Clicking the title renames too.
+    /// While renaming it's a box that grows with the words: Return saves, Esc puts it back, clicking away saves.
+    @ViewBuilder private func titleRow(_ c: Capture) -> some View {
+        if renamingFor == c.id {
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("Title", text: $titleDraft, axis: .vertical)
+                    .textFieldStyle(.plain).font(DS.headingMD).foregroundStyle(DS.text)
+                    .focused($titleFocused)
+                    .padding(.horizontal, 9).padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(DS.surface))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(DS.focus, lineWidth: 1.5))
+                    .onSubmit { saveTitle(c) }
+                    .onExitCommand { renamingFor = nil }
+                    .onChange(of: titleFocused) { _, focused in if !focused && renamingFor == c.id { saveTitle(c) } }
+                HStack {
+                    Text("Return to save · Esc to cancel").font(DS.caption).foregroundStyle(DS.text3)
+                    Spacer()
+                    // The one action you're in the middle of, so it stays blue.
+                    Button { saveTitle(c) } label: { GhostLabel("Save", symbol: "checkmark").foregroundStyle(DS.link) }
+                        .buttonStyle(.ghost)
+                }
+            }
+            .padding(.bottom, 4)
+        } else {
+            HStack(alignment: .top, spacing: 8) {
+                Text(c.title.isEmpty ? "Add a title" : c.title)
+                    .font(DS.headingMD).foregroundStyle(c.title.isEmpty ? DS.text3 : DS.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { startRename(c) }
+                    .help("Click to rename")
+                Button { startRename(c) } label: {
+                    Image(systemName: "pencil").font(.system(size: 13, weight: .medium)).frame(width: 18, height: 20)
+                }
+                .buttonStyle(.ghost).help("Rename")
+            }
+        }
+    }
+
+    private func startRename(_ c: Capture) {
+        titleDraft = c.title
+        renamingFor = c.id
+        DispatchQueue.main.async { titleFocused = true }
+    }
+
+    private func saveTitle(_ c: Capture) {
+        guard renamingFor == c.id else { return }
+        renamingFor = nil
+        let t = titleDraft.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t != c.title, var fresh = library.capture(c.id) else { return }
+        fresh.title = t
+        library.update(fresh)
     }
 
     private func picture(_ c: Capture) -> some View {
@@ -662,22 +718,29 @@ struct CaptureDetailScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             box {
                 HStack {
-                    Text(c.noteTyped ? "What you typed" : "What you said").font(DS.bodySM).foregroundStyle(DS.text)
+                    if c.hasAudio { BoxTitle("Voice note", symbol: "waveform") } else { BoxTitle("Note", symbol: "note.text") }
                     Spacer()
                     if !editing {
-                        Button(c.note.isEmpty ? "Add words" : "Edit") { draft = c.note; editing = true }
-                            .buttonStyle(.plainHand).font(DS.caption).foregroundStyle(DS.link).handCursor()
+                        Button { draft = c.note; editing = true } label: { GhostLabel(c.note.isEmpty ? "Add words" : "Edit", symbol: "pencil") }
+                            .buttonStyle(.ghost)
                     }
-                    if c.hasAudio { Text(CaptureStripView.clock(c.audioSeconds)).font(DS.caption).foregroundStyle(DS.text2) }
                 }
                 if c.hasAudio && !editing {
+                    // The length sits at the end of the bar, like any audio player.
                     HStack(spacing: 10) {
                         Button { audio.toggle(c.audioURL) } label: {
-                            Image(systemName: audio.playing ? "pause.fill" : "play.fill").font(.system(size: 11))
-                                .foregroundStyle(DS.onBrand).frame(width: 28, height: 28).background(Circle().fill(DS.brand))
+                            Image(systemName: audio.playing ? "pause.fill" : "play.fill").font(.system(size: 10))
+                                .foregroundStyle(DS.onBrand).frame(width: 24, height: 24).background(Circle().fill(DS.brand))
                         }
                         .buttonStyle(.plainHand).handCursor()
-                        ProgressView(value: audio.progress).tint(Color(hex: 0x8B5CF6))
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(DS.tertiary)
+                                Capsule().fill(Color(hex: 0x8B5CF6)).frame(width: max(6, g.size.width * audio.progress))
+                            }
+                        }
+                        .frame(height: 4)
+                        Text(CaptureStripView.clock(c.audioSeconds)).font(DS.caption).monospacedDigit().foregroundStyle(DS.text2).fixedSize()
                     }
                 }
                 if editing {
@@ -697,19 +760,25 @@ struct CaptureDetailScreen: View {
 
             if !c.links.isEmpty {
                 box {
-                    Text("Links").font(DS.bodySM).foregroundStyle(DS.text)
+                    BoxTitle("Links", symbol: "link")
+                    // Each link shows whole (it wraps, never "…"), with its own Open beside it.
                     ForEach(c.linkItems, id: \.self) { link in
-                        HStack(spacing: 6) {
+                        HStack(alignment: .top, spacing: 8) {
                             Image(systemName: link.label.contains(" at ") ? "play.rectangle" : "globe")
-                                .font(.system(size: 10)).foregroundStyle(DS.text2)
-                            Button { if let u = URL(string: link.url) { NSWorkspace.shared.open(u) } } label: {
-                                Text(link.url.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "www.", with: ""))
-                                    .font(DS.caption).foregroundStyle(DS.link).lineLimit(1).truncationMode(.middle)
+                                .font(.system(size: 10)).foregroundStyle(DS.text2).frame(width: 12, height: 16)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Button { if let u = URL(string: link.url) { NSWorkspace.shared.open(u) } } label: {
+                                    Text(link.url.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "www.", with: ""))
+                                        .font(DS.caption).foregroundStyle(DS.link).multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .buttonStyle(.plainHand)
+                                Text(link.label).font(DS.caption).fixedSize(horizontal: false, vertical: true)
+                                    .foregroundStyle(link.pasted ? DS.Tone.magic.fg : DS.text2)
                             }
-                            .buttonStyle(.plainHand).handCursor()
-                            Spacer()
-                            Text(link.label).font(DS.caption).lineLimit(1).fixedSize()
-                                .foregroundStyle(link.pasted ? DS.Tone.magic.fg : DS.text2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Button { if let u = URL(string: link.url) { NSWorkspace.shared.open(u) } } label: { GhostLabel("Open", symbol: "arrow.up.right") }
+                                .buttonStyle(.ghost).padding(.top, -3)
                         }
                     }
                 }
@@ -720,64 +789,41 @@ struct CaptureDetailScreen: View {
                 let url = URL(fileURLWithPath: path)
                 let exists = FileManager.default.fileExists(atPath: path)
                 box {
-                    Text("File").font(DS.bodySM).foregroundStyle(DS.text)
-                    HStack(spacing: 6) {
-                        Image(systemName: "doc").font(.system(size: 10)).foregroundStyle(DS.text2)
+                    BoxTitle("File", symbol: "doc")
+                    HStack(alignment: .top, spacing: 8) {
                         Button { NSWorkspace.shared.open(url) } label: {
                             Text(url.lastPathComponent).font(DS.caption).foregroundStyle(exists ? DS.link : DS.text3)
-                                .lineLimit(1).truncationMode(.middle)
+                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         }
-                        .buttonStyle(.plainHand).handCursor().disabled(!exists)
-                        Spacer()
+                        .buttonStyle(.plainHand).disabled(!exists)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         if exists {
-                            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-                                .buttonStyle(.plainHand).font(DS.caption).foregroundStyle(DS.link).handCursor()
+                            Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: { GhostLabel("Show in Finder", symbol: "arrow.up.right") }
+                                .buttonStyle(.ghost).padding(.top, -3)
                         } else {
-                            Text("Moved or deleted").font(DS.caption).foregroundStyle(DS.text3)
+                            Text("Moved or deleted").font(DS.caption).foregroundStyle(DS.text3).fixedSize()
                         }
                     }
                 }
             }
 
-            HStack(alignment: .top, spacing: 12) {
-                if let due = c.reminderDate {
-                    box {
-                        Label("Apple Reminders", systemImage: "bell").font(DS.bodySM).foregroundStyle(DS.text)
-                        Text(Self.reminderDate(due)).font(DS.bodySM).foregroundStyle(DS.text)
-                        if let p = c.reminderPhrase { Text("from “\(p)”").font(DS.caption).foregroundStyle(DS.Tone.magic.fg) }
-                        if c.reminderID != nil {
-                            Button("Open in Reminders ↗") { RemindersBridge.openApp() }
-                                .buttonStyle(.plainHand).font(DS.caption).foregroundStyle(DS.link).handCursor()
-                        }
-                    }
-                }
+            if let due = c.reminderDate {
                 box {
                     HStack {
-                        Label("Collection", systemImage: "folder").font(DS.bodySM).foregroundStyle(DS.text)
+                        BoxTitle("Apple Reminders", symbol: "bell")
                         Spacer()
-                        Menu("Change") {
-                            ForEach(library.collections, id: \.name) { col in
-                                Button(col.name) { setCollection(c, col.name) }
-                            }
-                            Divider()
-                            Button("New Collection…") { newCollection = ""; askingCollection = true }
-                            if c.collection != nil { Button("Remove from Collection") { setCollection(c, nil) } }
-                        }
-                        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().handCursor()
-                        .font(DS.caption).foregroundStyle(DS.link)
-                        .popover(isPresented: $askingCollection, arrowEdge: .bottom) {
-                            NewCollectionPopover(existing: library.collections.map(\.name)) { name in
-                                askingCollection = false
-                                if let name { setCollection(c, name) }
-                            }
+                        if c.reminderID != nil {
+                            Button { RemindersBridge.openApp() } label: { GhostLabel("Open", symbol: "arrow.up.right") }.buttonStyle(.ghost)
                         }
                     }
-                    Text(c.collection ?? "None").font(DS.bodySM).foregroundStyle(c.collection == nil ? DS.text3 : DS.text)
-                    if let p = c.collectionPhrase, c.collection != nil {
-                        Text("from “\(p)”").font(DS.caption).foregroundStyle(DS.Tone.magic.fg)
+                    Text(Self.reminderDate(due)).font(DS.bodySM).foregroundStyle(DS.text)
+                    if let p = c.reminderPhrase {
+                        Text("from “\(p)”").font(DS.caption).foregroundStyle(DS.Tone.magic.fg).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
+
+            collectionBox(c)
 
             tagsBox(c)
 
@@ -789,11 +835,11 @@ struct CaptureDetailScreen: View {
                 let open = ocrOpenFor == c.id
                 box {
                     HStack {
-                        Text("Text Orca read").font(DS.bodySM).foregroundStyle(DS.text)
+                        BoxTitle("Text Orca read", symbol: "text.alignleft")
                         Spacer()
                         if open || ocr.count > 360 {
-                            Button(open ? "Show less" : "Show all") { ocrOpenFor = open ? nil : c.id }
-                                .buttonStyle(.plainHand).font(DS.caption).foregroundStyle(DS.link).handCursor()
+                            Button { ocrOpenFor = open ? nil : c.id } label: { GhostLabel(open ? "Show less" : "Show all", symbol: open ? "chevron.up" : "chevron.down") }
+                                .buttonStyle(.ghost)
                         }
                     }
                     if open {
@@ -822,11 +868,51 @@ struct CaptureDetailScreen: View {
         }
     }
 
+    /// The collection it's in, with a little fanned stack of that collection's newest pictures and how many it
+    /// holds. The whole row opens the collection; Change moves this capture to another one.
+    private func collectionBox(_ c: Capture) -> some View {
+        box {
+            HStack {
+                BoxTitle("Collection", symbol: "folder")
+                Spacer()
+                Menu {
+                    ForEach(library.collections, id: \.name) { col in
+                        Button(col.name) { setCollection(c, col.name) }
+                    }
+                    Divider()
+                    Button("New Collection…") { newCollection = ""; askingCollection = true }
+                    if c.collection != nil { Button("Remove from Collection") { setCollection(c, nil) } }
+                } label: { GhostLabel("Change", symbol: "arrow.left.arrow.right") }
+                    .menuStyle(.button).buttonStyle(.ghost).menuIndicator(.hidden).fixedSize()
+                    .popover(isPresented: $askingCollection, arrowEdge: .bottom) {
+                        NewCollectionPopover(existing: library.collections.map(\.name)) { name in
+                            askingCollection = false
+                            if let name { setCollection(c, name) }
+                        }
+                    }
+            }
+            if let col = c.collection {
+                let members = library.items.filter { $0.collection.map { SpokenIntent.same($0, col) } ?? false }
+                    .sorted { $0.created > $1.created }
+                CollectionRow(name: col, count: members.count, newest: members.prefix(3).map(\.id)) {
+                    state.capturesTag = nil
+                    state.capturesFolder = .collection(col)
+                    state.navigate(.captures)
+                }
+                if let p = c.collectionPhrase {
+                    Text("from “\(p)”").font(DS.caption).foregroundStyle(DS.Tone.magic.fg).fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text("Not in a collection").font(DS.bodySM).foregroundStyle(DS.text3)
+            }
+        }
+    }
+
     /// T4: tags with where each came from; × removes, + adds.
     private func tagsBox(_ c: Capture) -> some View {
         box {
             HStack {
-                Label("Tags", systemImage: "number").font(DS.bodySM).foregroundStyle(DS.text)
+                BoxTitle("Tags", symbol: "number")
                 Spacer()
             }
             FlowLayout(spacing: 6) {
@@ -916,6 +1002,56 @@ struct CaptureDetailScreen: View {
     }
     static func reminderDate(_ d: Date) -> String {
         let f = DateFormatter(); f.dateFormat = "EEE d MMM, H:mm"; return f.string(from: d)
+    }
+}
+
+/// One row in the Collection box: a little fanned stack of the collection's newest pictures, its name (whole,
+/// wrapping) and how many captures it holds. Clicking anywhere on it opens the collection.
+struct CollectionRow: View {
+    let name: String
+    let count: Int
+    /// Newest first, up to three.
+    let newest: [String]
+    let open: () -> Void
+    @State private var hovering = false
+    init(name: String, count: Int, newest: [String], open: @escaping () -> Void) {
+        self.name = name; self.count = count; self.newest = newest; self.open = open
+    }
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 14) {
+                stack
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(name).font(DS.body).foregroundStyle(DS.text).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(Fmt.plural(count, "capture")).font(DS.caption).foregroundStyle(DS.text2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(hovering ? DS.text : DS.text2)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plainHand)
+        .onHover { hovering = $0 }
+        .help("Open \(name)")
+    }
+
+    /// Back to front: the third newest tilted right, the second tilted left, the newest straight on top.
+    private var stack: some View {
+        let spots: [(x: CGFloat, y: CGFloat, angle: Double)] = [(4, 8, 0), (2, 3, -8), (14, 0, 12)]
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(newest.prefix(3).enumerated()).reversed(), id: \.offset) { i, id in
+                CaptureThumb(id: id, maxPixel: 160, fit: false)
+                    .frame(width: 50, height: 38)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(DS.surface, lineWidth: 1.5))
+                    .rotationEffect(.degrees(spots[i].angle), anchor: .topLeading)
+                    .offset(x: spots[i].x, y: spots[i].y)
+            }
+        }
+        .frame(width: 64, height: 48, alignment: .topLeading)
     }
 }
 
@@ -1217,7 +1353,7 @@ struct ClipKeyFrames: View {
                 }
                 if frames.isEmpty { ForEach(0..<4, id: \.self) { _ in RoundedRectangle(cornerRadius: 6).fill(DS.surface2).frame(height: 64) } }
             }
-            Text("Sent with what you said over MCP and with Copy for AI (plus the clip file).").font(DS.caption).foregroundStyle(DS.text2)
+            Text("Sent with what you said to AI apps connected to Orca, and when you use Copy with details.").font(DS.caption).foregroundStyle(DS.text2)
         }
         .task(id: url) {
             let url = url

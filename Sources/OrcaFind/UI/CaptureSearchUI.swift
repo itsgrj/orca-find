@@ -107,8 +107,8 @@ struct BestCaptureCard: View {
                     if let link = c.links.first, let url = URL(string: link) {
                         Button(c.pageURL != nil ? "Open on \(c.sourceLabel)" : "Open link") { NSWorkspace.shared.open(url) }.buttonStyle(.secondary)
                     }
-                    Button("Copy for AI") { CaptureActions.copyForAI(c) }.buttonStyle(.secondary)
-                        .help("Copies the picture with what you said, the links and the text in it — paste into Claude or any chat")
+                    Button("Copy with details") { CaptureActions.copyForAI(c) }.buttonStyle(.secondary)
+                        .help("Copies the picture with what you said, the links and tags written underneath — paste it into a chat, an email or a doc")
                 }
                 .padding(.top, 2)
             }

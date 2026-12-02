@@ -154,6 +154,21 @@ enum DesignSnapshots {
                 await shot(MenuBarView().fixedSize().background(Color(white: 0.12)), "b01-menubar-dark", NSSize(width: 460, height: 640), dark: true)
             }
 
+            // The editors (Paper "Preview · Photo with tools", "… PDF with tools", "… Video · Trim"), light and dark.
+            if want("e") {
+                let samples = await EditorSamples.make()
+                let editors: [(String, URL?, ToolID?)] = [("e01-editor-photo", samples.photo, nil), ("e02-editor-pdf", samples.pdf, nil),
+                                                          ("e03-editor-video-trim", samples.video, .trim)]
+                for (name, url, tool) in editors {
+                    guard let url, let item = FileScanner.makeItem(url: url, rootName: "Samples") else { print("error: no editor sample for \(name)"); continue }
+                    for dark in [false, true] {
+                        let ws = EditWorkspaces.make(for: item)
+                        await shot(LargePreview(item: item, preset: ws), dark ? name + "-dark" : name, NSSize(width: 1180, height: 800),
+                                   dark: dark, wait: 2.5, midway: tool.map { t in { ws.select(t) } })
+                    }
+                }
+            }
+
             // Onboarding (shown over the main window until onboarded)
             if want("o") {
                 prefs.onboarded = false
