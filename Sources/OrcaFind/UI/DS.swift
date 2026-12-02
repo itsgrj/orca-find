@@ -187,6 +187,22 @@ extension View {
     func handCursor(_ enabled: Bool = true) -> some View { modifier(HandCursor(enabled: enabled)) }
 }
 
+/// macOS ignores pointer changes from an app that isn't in front, so the hand never showed over the Drop Shelf
+/// and the menu bar panels while you work in another app (the hover lift still did). This turns on the window
+/// server's "set the cursor in the background" switch for OrcaFind. It isn't public API, so it's looked up at
+/// run time: if a future macOS drops it, nothing breaks and the pointer just stays an arrow there.
+enum BackgroundCursor {
+    static func enable() {
+        typealias Connection = @convention(c) () -> Int32
+        typealias SetProperty = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
+        guard let lib = dlopen(nil, RTLD_NOW),
+              let main = dlsym(lib, "CGSMainConnectionID"),
+              let set = dlsym(lib, "CGSSetConnectionProperty") else { return }
+        let cid = unsafeBitCast(main, to: Connection.self)()
+        _ = unsafeBitCast(set, to: SetProperty.self)(cid, cid, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
+    }
+}
+
 struct Chip: View {
     /// `suggested`: something Orca added for you (faint magic tint, purple symbol).
     /// `add`: an empty slot that adds one more — dashed, unfilled, quieter than the chips beside it.

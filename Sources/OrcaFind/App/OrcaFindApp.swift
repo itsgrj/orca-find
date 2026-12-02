@@ -155,6 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Snapshot.run()
                 return
             }
+            BackgroundCursor.enable()
             let prefs = Preferences.shared
             NSApp.appearance = prefs.appearance.nsAppearance
             HotKeyCenter.shared.handler = { QuickSearchController.shared.toggle() }
