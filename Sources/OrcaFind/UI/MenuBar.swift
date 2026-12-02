@@ -62,6 +62,13 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     private var item: NSStatusItem?
     private var dropdown: MenuPanel?
     private var dropPanel: MenuPanel?
+    /// The drop panel's targets: "Save as a capture" and the folders.
+    private let drops = DropZones { urls, target in
+        switch target {
+        case .folder(let folder): MenuBarController.shared.put(urls, in: folder)
+        default: MenuBarController.shared.saveAsCapture(urls)
+        }
+    }
     private var toastPanel: MenuPanel?
     private var monitors: [Any] = []
     private var dropTimer: Timer?
@@ -151,7 +158,7 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         // it on top of the shelf (it sits a level higher) and take the drop meant for Holding.
         if DropShelfController.shared.isVisible { return }
         close()
-        if dropPanel == nil { dropPanel = makePanel(MenuDropPanel(), key: false) }
+        if dropPanel == nil { dropPanel = makePanel(MenuDropPanel(drops: drops), key: false, drops: drops) }
         guard let p = dropPanel else { return }
         item?.button?.highlight(true)
         if !p.isVisible {
@@ -172,7 +179,8 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         let at = NSEvent.mouseLocation
         let icon = item?.button?.window?.frame.insetBy(dx: -8, dy: -8) ?? .zero
         let near = p.frame.insetBy(dx: -28, dy: -28).contains(at) || icon.contains(at)
-        if !held { hideDrop(); return }
+        // Let go over a target: the drop is still arriving, and it hides the panel itself.
+        if !held { if drops.over == nil { hideDrop() }; return }
         outsideTicks = near ? 0 : outsideTicks + 1
         if outsideTicks > 3 { hideDrop() }
     }
@@ -238,7 +246,8 @@ final class MenuBarController: NSObject, NSWindowDelegate {
 
     // MARK: Panels
 
-    private func makePanel<V: View>(_ root: V, key: Bool) -> MenuPanel {
+    /// `drops`: the panel takes file drops for these targets (see `DropZones`).
+    private func makePanel<V: View>(_ root: V, key: Bool, drops: DropZones? = nil) -> MenuPanel {
         let p = MenuPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 200),
                           styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
         p.allowsKey = key
@@ -259,7 +268,11 @@ final class MenuBarController: NSObject, NSWindowDelegate {
                 guard let p, size.width > 0, size.height > 0 else { return }
                 MainActor.assumeIsolated { MenuBarController.shared.resize(p, to: size) }
             }
-        let host = FirstMouseHostingView(rootView: sized)
+        let host: NSView = if let drops {
+            DropHostingView(rootView: sized.coordinateSpace(.named(DropZones.space)), zones: drops)
+        } else {
+            FirstMouseHostingView(rootView: sized)
+        }
         p.contentView = host
         let fit = host.fittingSize
         if fit.width > 0 && fit.height > 0 { p.setContentSize(fit) }
@@ -900,9 +913,10 @@ private struct MenuImageCell: View {
 // MARK: - Drop panel (drag a file onto the icon)
 
 struct MenuDropPanel: View {
+    var drops: DropZones? = nil
     @Environment(AppState.self) private var state
-    @State private var overCapture = false
-    @State private var overFolder: URL?
+    private var overCapture: Bool { drops?.over == .capture }
+    private var overFolder: URL? { if case .folder(let u) = drops?.over { u } else { nil } }
 
     var body: some View {
         let targets = FileDrop.targets
@@ -922,10 +936,7 @@ struct MenuDropPanel: View {
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(overCapture ? AnyShapeStyle(Color.accentColor.opacity(0.16)) : MenuLook.chip))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(overCapture ? AnyShapeStyle(Color.accentColor) : MenuLook.divider, lineWidth: overCapture ? 2 : 1))
-                .onDrop(of: [.fileURL], isTargeted: $overCapture) { providers in
-                    Task { @MainActor in MenuBarController.shared.saveAsCapture(await FileDrop.urls(from: providers)) }
-                    return true
-                }
+                .dropArea(.capture, in: drops)
             }
             PixelLabel(pinned ? "Or move it into a pinned folder" : "Or move it into a folder", color: .secondary)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(106), spacing: 10), count: 3), alignment: .leading, spacing: 10) {
@@ -937,10 +948,7 @@ struct MenuDropPanel: View {
                                 palette: .of(kind), style: .of(kind), items: pv?.items ?? [], width: 106)
                         .scaleEffect(overFolder == folder ? 1.06 : 1)
                         .animation(.spring(duration: 0.2), value: overFolder)
-                        .onDrop(of: [.fileURL], isTargeted: Binding(get: { overFolder == folder }, set: { overFolder = $0 ? folder : (overFolder == folder ? nil : overFolder) })) { providers in
-                            Task { @MainActor in MenuBarController.shared.put(await FileDrop.urls(from: providers), in: folder) }
-                            return true
-                        }
+                        .dropArea(.folder(folder), in: drops)
                 }
             }
             Text("Hold ⌥ to copy instead of moving").font(DS.caption).foregroundStyle(MenuLook.text2)
