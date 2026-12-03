@@ -2,8 +2,9 @@ import SwiftUI
 import AppKit
 
 // Every place Orca says "a better version is ready". State lives in Services/Updater.swift.
-// Mockups: Figma "Proposals · Updates" — 01 top-bar button, 02 menu bar row, 04 corner card,
-// 07 Settings › Updates, 08 installs-when-you-quit toast, 10 welcome-back card. (03 is a Mac notification.)
+// Mockups: Figma "Proposals · Updates" — 01 top-bar button, 07 Settings › Updates, 08 installs-when-you-quit toast,
+// 10 welcome-back card, 03 Mac notification. Paper "Proposal · Update ready (3 Dec)": the bottom-left corner chip
+// and the menu bar footer chip (they replaced the corner card and the menu bar row).
 
 private let updateBlue = Color(nsColor: .systemBlue)
 
@@ -25,7 +26,7 @@ struct UpdatePill: View {
                     } else {
                         Image(systemName: "arrow.down.circle").font(.system(size: 12, weight: .semibold))
                     }
-                    Text(label).font(DS.bodySM)
+                    Text(label).font(DS.bodySM).lineLimit(1).fixedSize()
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 10).padding(.vertical, 5)
@@ -102,36 +103,6 @@ struct UpdatePopover: View {
 
 // MARK: - 02 Menu bar row (+ the "Quit & update" footer label)
 
-struct UpdateMenuRow: View {
-    var up = Updater.shared
-    var body: some View {
-        if up.hasUpdate {
-            HStack(spacing: 10) {
-                Image(systemName: "arrow.down.circle").font(.system(size: 17, weight: .medium)).foregroundStyle(updateBlue)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("A new version is ready").font(DS.body).foregroundStyle(MenuLook.text)
-                    Text(subtitle).font(DS.bodySM).foregroundStyle(MenuLook.text2).lineLimit(1)
-                }
-                Spacer(minLength: 6)
-                if !up.isDownloading && up.phase != .installing {
-                    Button(up.isReady ? "Restart" : "Update") { up.updateNow() }.buttonStyle(.primary)
-                }
-            }
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 8).fill(DS.Tone.info.bg.opacity(MenuLook.glass ? 0.7 : 1)))
-            .padding(.horizontal, 8).padding(.bottom, 6)
-        }
-    }
-    private var subtitle: String {
-        switch up.phase {
-        case .downloading(let p): return "Downloading · \(Int(p * 100))%"
-        case .installing: return "Restarting Orca…"
-        case .ready: return "Restart Orca to get it · about 10 sec"
-        default: return "Get it in one click · about 10 sec"
-        }
-    }
-}
-
 /// "Quit" in the menu bar footer; "• Quit & update" once an update is waiting to go in.
 struct UpdateQuitLabel: View {
     var up = Updater.shared
@@ -149,11 +120,15 @@ struct UpdateOverlays: ViewModifier {
     var up = Updater.shared
     @Environment(AppState.self) private var state
 
+    /// Hidden while a toast sits at the bottom, so the two never overlap.
+    private var showsChip: Bool { up.showsCornerChip && state.prefs.onboarded && state.toast == nil && state.previewItem == nil }
+
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .bottomTrailing) {
-                if up.showsCornerCard && state.prefs.onboarded {
-                    UpdateCornerCard().padding(24).transition(.move(edge: .trailing).combined(with: .opacity))
+            .overlay(alignment: .bottomLeading) {
+                if showsChip {
+                    UpdateCornerChip().padding(.leading, 20).padding(.bottom, 20)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .overlay(alignment: .bottom) {
@@ -170,49 +145,103 @@ struct UpdateOverlays: ViewModifier {
                     .transition(.opacity)
                 }
             }
-            .animation(.spring(duration: 0.35), value: up.showsCornerCard)
+            .animation(.spring(duration: 0.35), value: showsChip)
             .animation(.spring(duration: 0.3), value: up.readyToast)
             .animation(.easeOut(duration: 0.2), value: up.welcome == nil)
     }
 }
 
-struct UpdateCornerCard: View {
+/// Bottom-left of the main window, only while there's news: "OrcaFind 1.3.4 is ready  [Restart]".
+/// Paper: "Proposal · Update ready (3 Dec)", option A. Long words are cut with "…"; the button never shrinks.
+struct UpdateCornerChip: View {
     var up = Updater.shared
+    /// How much room the page leaves under its last row so the chip never covers it.
+    static let reserve: CGFloat = 64
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(nsImage: MenuBarGlyph.image).resizable().renderingMode(.template).scaledToFit()
-                    .frame(width: 20, height: 20).foregroundStyle(DS.onBrand)
-                    .frame(width: 36, height: 36)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DS.brand))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Orca got better").font(DS.headingSM).foregroundStyle(DS.text)
-                    Text(sentence).font(DS.body).foregroundStyle(DS.text2).fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 10) {
+            switch up.phase {
+            case .downloading(let p):
+                ProgressRing(progress: p, track: DS.borderStrong, fill: updateBlue).frame(width: 12, height: 12)
+                label("Getting OrcaFind \(up.version) · \(Int(p * 100))%", DS.text2)
+            case .installing:
+                dot
+                label("Restarting… back in about 10 sec", DS.text2)
+            default:
+                dot
+                label("OrcaFind \(up.version) is ready", DS.text)
+                Button { up.updateNow() } label: {
+                    Text(up.isReady ? "Restart" : "Update").font(DS.bodySM).foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 4)
+                        .background(Capsule().fill(updateBlue))
+                        .contentShape(Capsule())
                 }
-                Spacer(minLength: 0)
-                Button { up.closeCard() } label: {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(DS.text3).frame(width: 18, height: 18).contentShape(Rectangle())
-                }
-                .buttonStyle(.plainHand).handCursor().help("Hide until the next update")
-            }
-            HStack(spacing: 8) {
-                Button(up.isReady ? "Restart to update" : "Update now") { up.updateNow() }.buttonStyle(.primary)
-                Button("Remind me tomorrow") { up.remindTomorrow() }.buttonStyle(.plainP)
+                .buttonStyle(.plainHand).handCursor().fixedSize()
+                .help(up.isReady ? "Install it now. OrcaFind closes and opens again in about 10 seconds." : "Download and install it now")
             }
         }
-        .padding(16)
-        .frame(width: 340, alignment: .leading)
-        .card(16)
-        .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+        .padding(.leading, 12).padding(.trailing, trailingPad).padding(.vertical, 6)
+        .frame(minHeight: 34)
+        .background(
+            Capsule().fill(DS.surface)
+                .overlay(Capsule().strokeBorder(DS.borderStrong.opacity(0.7), lineWidth: 1))
+                .shadow(color: .black.opacity(0.10), radius: 9, y: 5)
+        )
+        .frame(maxWidth: 360, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// "Photo search finds more, and the menu bar list is easier to read."
-    private var sentence: String {
-        let t = up.notes.prefix(2).map(\.title)
-        guard let first = t.first else { return "Fixes and small improvements." }
-        guard t.count > 1 else { return first + "." }
-        let second = t[1].prefix(1).lowercased() + t[1].dropFirst()
-        return "\(first), and \(second)."
+    private var trailingPad: CGFloat {
+        switch up.phase { case .downloading, .installing: return 14; default: return 6 }
+    }
+    private var dot: some View { Circle().fill(updateBlue).frame(width: 8, height: 8) }
+    private func label(_ s: String, _ c: Color) -> some View {
+        Text(s).font(DS.bodySM).foregroundStyle(c).lineLimit(1).truncationMode(.tail)
+            .layoutPriority(-1)
+    }
+}
+
+/// The menu bar footer's "1.3.4 ready  [Restart]", next to Open OrcaFind.
+struct UpdateFooterChip: View {
+    var up = Updater.shared
+    var body: some View {
+        if up.hasUpdate && !up.version.isEmpty {
+            HStack(spacing: 6) {
+                switch up.phase {
+                case .downloading(let p):
+                    ProgressRing(progress: p, track: DS.borderStrong, fill: updateBlue).frame(width: 10, height: 10)
+                    Text("Getting \(up.version) · \(Int(p * 100))%").foregroundStyle(MenuLook.text2).lineLimit(1)
+                case .installing:
+                    Text("Restarting…").foregroundStyle(DS.Tone.info.fg).lineLimit(1)
+                default:
+                    Text("\(up.version) ready").foregroundStyle(DS.Tone.info.fg).lineLimit(1).truncationMode(.tail).layoutPriority(-1)
+                    Button { up.updateNow() } label: {
+                        Text(up.isReady ? "Restart" : "Update").foregroundStyle(.white)
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .background(Capsule().fill(updateBlue)).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plainHand).handCursor().fixedSize()
+                    .help(up.isReady ? "Install it now. OrcaFind closes and opens again in about 10 seconds." : "Download and install it now")
+                }
+            }
+            .font(DS.px(11))
+            .padding(.leading, 9).padding(.trailing, isWaiting ? 9 : 3).padding(.vertical, 3)
+            .background(Capsule().fill(up.isDownloading ? MenuLook.chip : AnyShapeStyle(DS.Tone.info.bg.opacity(MenuLook.glass ? 0.8 : 1))))
+        }
+    }
+    private var isWaiting: Bool { switch up.phase { case .downloading, .installing: return true; default: return false } }
+}
+
+/// A thin progress circle (the download in the chips).
+struct ProgressRing: View {
+    var progress: Double
+    var track: Color
+    var fill: Color
+    var body: some View {
+        ZStack {
+            Circle().stroke(track, lineWidth: 2)
+            Circle().trim(from: 0, to: max(0.04, progress)).stroke(fill, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90))
+        }
     }
 }
 
@@ -392,11 +421,15 @@ enum UpdateDebug {
             up.debugSet(phase: .downloading(0.42))
             shot("01-pill-downloading", HStack { UpdatePill() }.padding(10).background(DS.topbar))
             up.debugSet(phase: .ready)
-            shot("02-menu-row", VStack(spacing: 0) { UpdateMenuRow(); HStack { Spacer(); UpdateQuitLabel() }.padding(14) }.frame(width: 380).background(DS.surface))
+            shot("02-footer-chip", UpdateFooterChip().padding(10).background(DS.surface))
+            shot("04-corner-chip", UpdateCornerChip())
+            up.debugSet(phase: .downloading(0.42))
+            shot("02-footer-chip-downloading", UpdateFooterChip().padding(10).background(DS.surface))
+            shot("04-corner-chip-downloading", UpdateCornerChip())
             up.debugSet(phase: .found)
-            shot("02-menu-row-found", UpdateMenuRow().frame(width: 380).background(DS.surface))
+            shot("02-footer-chip-found", UpdateFooterChip().padding(10).background(DS.surface))
+            shot("04-corner-chip-found", UpdateCornerChip())
             shot("02-menubar-dot", Image(nsImage: MenuBarGlyph.withDot).padding(6).background(dark ? Color.black : Color.white))
-            shot("04-corner-card", UpdateCornerCard())
             up.debugSet(phase: .ready)
             shot("08-toast", UpdateReadyToast())
             shot("10-welcome", WelcomeBackCard(notes: WhatsNew.bundled?.notes ?? []))

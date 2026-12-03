@@ -16,6 +16,10 @@ struct MainView: View {
                 }
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Room under the last row while the update chip sits in the bottom-left corner.
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if Updater.shared.hasUpdate && state.prefs.onboarded { Color.clear.frame(height: UpdateCornerChip.reserve) }
+                    }
             }
             if !state.inlineChrome {
                 DS.topbar.frame(height: 52).frame(maxWidth: .infinity).ignoresSafeArea(edges: .top)
@@ -123,7 +127,7 @@ struct BrandAndTabs: View {
                 // The orca silhouette from the app icon (same glyph as the menu bar), in white.
                 Image(nsImage: MenuBarGlyph.image).resizable().renderingMode(.template).interpolation(.high)
                     .scaledToFit().frame(width: 20, height: 20)
-                Text("OrcaFind").font(DS.headingSM)
+                Text("OrcaFind").font(DS.headingSM).lineLimit(1).fixedSize()
             }
             .foregroundStyle(.white)
             .padding(.leading, 6)
@@ -131,7 +135,7 @@ struct BrandAndTabs: View {
                 ForEach(AppSection.Tab.allCases, id: \.self) { tab in
                     let active = state.section.tab == tab
                     Button { go(tab) } label: {
-                        Text(tab.title).font(DS.body)
+                        Text(tab.title).font(DS.body).lineLimit(1).fixedSize()
                             .foregroundStyle(active ? .white : DS.onDark2)
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(RoundedRectangle(cornerRadius: 8).fill(active ? DS.topbarField : .clear))
@@ -194,7 +198,8 @@ struct TopSearch: View {
                 }.buttonStyle(.plainHand).help("Search by voice (⌥⌘F)")
                 Kbd("⌘K", dark: true)
             }
-            .padding(.horizontal, 10).frame(width: Self.width, height: 30)
+            // Gives way first when the bar is crowded (smallest window with the Update button), so tab names never wrap.
+            .padding(.horizontal, 10).frame(minWidth: 170, idealWidth: Self.width, maxWidth: Self.width, minHeight: 30, maxHeight: 30)
             .background(RoundedRectangle(cornerRadius: 8).fill(DS.topbarField))
             .transition(.opacity)   // fades in on Home once the big card has scrolled away
         }
@@ -488,7 +493,7 @@ struct CapturesSearchField: View {
             }
             Kbd("⌘K", dark: true)
         }
-        .padding(.horizontal, 10).frame(width: TopSearch.width, height: 30)
+        .padding(.horizontal, 10).frame(minWidth: 170, idealWidth: TopSearch.width, maxWidth: TopSearch.width, minHeight: 30, maxHeight: 30)
         .background(RoundedRectangle(cornerRadius: 8).fill(DS.topbarField))
         .onChange(of: state.focusSearchToken) { _, _ in focused = true }
     }

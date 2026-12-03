@@ -41,7 +41,8 @@ enum StressSnapshots {
                 func scrollViews(_ v: NSView) -> [NSScrollView] { ((v as? NSScrollView).map { [$0] } ?? []) + v.subviews.flatMap(scrollViews) }
                 for sv in scrollViews(host) {
                     guard let doc = sv.documentView else { continue }
-                    let maxY = max(0, doc.frame.height - sv.contentView.bounds.height)
+                    // Bottom content inset included (the room kept under the last row for the update chip).
+                    let maxY = max(0, doc.frame.height - sv.contentView.bounds.height + sv.contentInsets.bottom)
                     sv.contentView.scroll(to: NSPoint(x: 0, y: doc.isFlipped ? maxY : 0))
                     sv.reflectScrolledClipView(sv.contentView)
                 }
@@ -138,6 +139,35 @@ enum StressSnapshots {
                 }
             }
             reset()
+
+            // "A new version is ready": the bottom-left chip and the menu bar footer chip (Paper: Proposal · Update ready).
+            if want("st-update") {
+                let up = Updater.shared
+                let shots: [(String, Updater.Phase, String, Bool, Bool, @MainActor () -> Void)] = [
+                    // name, phase, version, dark too, scrolled to the end, screen
+                    ("st-update-library", .ready, "1.3.4", true, false, { state.navigate(.library) }),
+                    ("st-update-downloading", .downloading(0.42), "1.3.4", false, false, { state.navigate(.library) }),
+                    ("st-update-restarting", .installing, "1.3.4", false, false, { state.navigate(.library) }),
+                    ("st-update-long-version", .ready, "12.10.3", false, false, { state.navigate(.cleanUp) }),
+                    ("st-update-scrolled-home", .ready, "1.3.4", false, true, { state.navigate(.home) }),
+                    ("st-update-scrolled-documents-list", .ready, "1.3.4", false, true, { prefs.viewMode = .list; state.navigate(.category(.documents)) }),
+                ]
+                for (name, phase, version, dark, scroll, setup) in shots where want(name) {
+                    for size in [normal, smallest] {
+                        for d in (dark && size == normal ? [false, true] : [false]) {
+                            reset(); up.debugSet(phase: phase, version: version); setup()
+                            await shot(MainView(), name + (size == smallest ? "-small" : "") + (d ? "-dark" : ""), size, dark: d, wait: 2.2, scrollToEnd: scroll)
+                        }
+                    }
+                }
+                up.debugSet(phase: .ready, version: "1.3.4")
+                await shot(MenuBarView().fixedSize().background(Color(white: 0.92)), "st-update-menubar", NSSize(width: 460, height: 640))
+                await shot(MenuBarView().fixedSize().background(Color(white: 0.12)), "st-update-menubar-dark", NSSize(width: 460, height: 640), dark: true)
+                up.debugSet(phase: .downloading(0.42), version: "1.3.4")
+                await shot(MenuBarView().fixedSize().background(Color(white: 0.92)), "st-update-menubar-downloading", NSSize(width: 460, height: 640))
+                up.debugSet(phase: .idle, version: "")
+                reset()
+            }
 
             // Panels and popovers with nasty content.
             if want("st-panel") {

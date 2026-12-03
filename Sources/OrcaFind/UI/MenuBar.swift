@@ -489,7 +489,6 @@ struct MenuBarView: View {
         let p = state.prefs
         VStack(alignment: .leading, spacing: 0) {
             if p.menuShowSearch { searchBox }
-            UpdateMenuRow()
             if p.menuShowSearch && !query.isEmpty { results } else { downloads }
             player
             Rectangle().fill(MenuLook.divider).frame(height: 1).padding(.top, 6)
@@ -706,8 +705,9 @@ struct MenuBarView: View {
                     Text("Open OrcaFind")
                 }
             }
-            .buttonStyle(.plainHand).font(DS.bodySM).foregroundStyle(DS.link).handCursor()
-            Spacer()
+            .buttonStyle(.plainHand).font(DS.bodySM).foregroundStyle(DS.link).handCursor().fixedSize()
+            UpdateFooterChip()
+            Spacer(minLength: 0)
             if state.prefs.menuShowCapture && state.prefs.capturesEnabled { MenuCaptureButton() }
             MenuGearButton()
         }

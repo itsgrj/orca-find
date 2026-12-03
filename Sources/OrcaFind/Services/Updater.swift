@@ -73,11 +73,8 @@ final class Updater: NSObject {
 
     private enum K {
         static let lastSeen = "update.lastSeenVersion"
-        static let cardClosed = "update.cardClosedVersion"
-        static let cardSnooze = "update.cardSnoozedUntil"
         static let toastShown = "update.toastShown"          // [version: Date]
         static let notified = "update.notifiedVersion"
-        static let windowSeen = "update.windowLastSeen"
     }
 
     /// Dev: ORCA_UPDATE_LOG_FILE=<path> appends every step there (tools: local update test); NSLog otherwise.
@@ -106,16 +103,11 @@ final class Updater: NSObject {
         return rest == 0 ? first.title : "\(first.title), and \(rest == 1 ? "one other improvement" : "\(rest) other improvements")"
     }
 
-    /// Corner card on the main window (idea 04). Waits until the "installs when you quit" toast has had its moment.
-    var showsCornerCard: Bool {
+    /// The chip in the window's bottom-left corner: only while there's news, and not while the
+    /// "update downloaded" toast is saying the same thing.
+    var showsCornerChip: Bool {
         _ = tick
-        guard phase == .found || phase == .ready, !version.isEmpty, welcome == nil else { return false }
-        if d.string(forKey: K.cardClosed) == version { return false }
-        if let until = d.object(forKey: K.cardSnooze) as? Date, until > .now { return false }
-        if phase == .ready {
-            guard let shown = toastShownAt else { return false }
-            if readyToast || Date.now.timeIntervalSince(shown) < 4 * 3600 { return false }
-        }
+        guard hasUpdate, !version.isEmpty, welcome == nil, !readyToast else { return false }
         return true
     }
 
@@ -141,7 +133,6 @@ final class Updater: NSObject {
         do { try u.start() } catch { NSLog("Orca updates: \(error.localizedDescription)"); return }
         sparkle = u
         lastChecked = u.lastUpdateCheckDate
-        if d.object(forKey: K.windowSeen) == nil { d.set(Date(), forKey: K.windowSeen) }
         setUpNotifications()
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
             MainActor.assumeIsolated {
@@ -149,12 +140,28 @@ final class Updater: NSObject {
                 Updater.shared.mainWindowSeen()
             }
         }
-        // Time-based rules (3 quiet days → notification, remind-me-tomorrow) are re-checked hourly.
-        timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
-            MainActor.assumeIsolated { Updater.shared.tick += 1; Updater.shared.maybeNotify() }
+        // A new release reaches people within about 15 minutes: a quiet look every 15 minutes, and again
+        // when the Mac wakes or OrcaFind comes to the front. (Sparkle's own hourly schedule is the backstop.)
+        timer = Timer.scheduledTimer(withTimeInterval: Self.checkEvery, repeats: true) { _ in
+            MainActor.assumeIsolated { Updater.shared.tick += 1; Updater.shared.maybeNotify(); Updater.shared.checkQuietly() }
         }
-        // A fresh check shortly after launch, then Sparkle's own daily schedule.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Updater.shared.checkQuietly(minGap: 60) }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Updater.shared.checkQuietly() }
+        }
         if u.automaticallyChecksForUpdates { u.checkForUpdatesInBackground() }
+    }
+
+    static let checkEvery: TimeInterval = 15 * 60
+
+    /// A background look at the feed (one small file), unless one just happened or an update is already on its way.
+    private func checkQuietly(minGap: TimeInterval = 5 * 60) {
+        guard let u = sparkle, u.automaticallyChecksForUpdates, u.canCheckForUpdates, !u.sessionInProgress,
+              !hasUpdate, phase != .checking else { return }
+        if let last = u.lastUpdateCheckDate, Date.now.timeIntervalSince(last) < minGap { return }
+        u.checkForUpdatesInBackground()
     }
 
     // MARK: - Actions
@@ -175,8 +182,6 @@ final class Updater: NSObject {
     }
 
     func later() { popoverOpen = false }
-    func remindTomorrow() { d.set(Date().addingTimeInterval(24 * 3600), forKey: K.cardSnooze); tick += 1 }
-    func closeCard() { d.set(version, forKey: K.cardClosed); tick += 1 }
     func closeToast() { readyToast = false; toastTask?.cancel(); tick += 1 }
     func dismissWelcome() { d.set(currentVersion, forKey: K.lastSeen); welcome = nil }
 
@@ -185,7 +190,6 @@ final class Updater: NSObject {
     private var toastShownAt: Date? { (d.dictionary(forKey: K.toastShown) as? [String: Date])?[version] }
 
     private func mainWindowSeen() {
-        d.set(Date(), forKey: K.windowSeen)
         tick += 1
         maybeShowToast()
     }
@@ -208,19 +212,17 @@ final class Updater: NSObject {
         }
     }
 
-    /// A Mac notification only for people who haven't opened Orca's window for 3 days, or for an important fix.
-    /// Once per version.
+    /// A Mac notification as soon as the update is downloaded (or found, when automatic downloads are off).
+    /// Once per version. Skipped while OrcaFind is in front: the corner chip and toast say it there.
     private func maybeNotify() {
-        guard hasUpdate, phase != .installing, !version.isEmpty, d.string(forKey: K.notified) != version else { return }
-        let seen = d.object(forKey: K.windowSeen) as? Date ?? .now
+        guard phase == .ready || phase == .found, !version.isEmpty, d.string(forKey: K.notified) != version else { return }
         let forced = ProcessInfo.processInfo.environment["ORCA_UPDATE_NOTIFY_NOW"] != nil
-        guard critical || forced || Date.now.timeIntervalSince(seen) > 3 * 24 * 3600 else { return }
         guard forced || !NSApp.isActive else { return }
         d.set(version, forKey: K.notified)
         let content = UNMutableNotificationContent()
-        content.title = "A better Orca is ready"
-        content.body = "\(notes.first.map { $0.title + "." } ?? "Fixes and small improvements.") Update in one click, it takes about 10 seconds."
-        content.categoryIdentifier = "orca.update"
+        content.title = "OrcaFind \(version) is ready"
+        content.body = phase == .ready ? "Restart to install. It takes about 10 seconds." : "Update in one click. It takes about 10 seconds."
+        content.categoryIdentifier = phase == .ready ? "orca.update" : "orca.update.found"
         let request = UNNotificationRequest(identifier: "orca.update.\(version)", content: content, trigger: nil)
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound]) { ok, _ in
@@ -231,9 +233,13 @@ final class Updater: NSObject {
     private func setUpNotifications() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
+        let restart = UNNotificationAction(identifier: "update", title: "Restart", options: [])
         let update = UNNotificationAction(identifier: "update", title: "Update", options: [])
         let later = UNNotificationAction(identifier: "later", title: "Later", options: [])
-        center.setNotificationCategories([UNNotificationCategory(identifier: "orca.update", actions: [update, later], intentIdentifiers: [])])
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: "orca.update", actions: [restart, later], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "orca.update.found", actions: [update, later], intentIdentifiers: []),
+        ])
     }
 
     /// The welcome-back card shows once after an update (not on a fresh install).
@@ -403,7 +409,7 @@ extension Updater: SPUUpdaterDelegate {
 extension Updater: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let action = response.actionIdentifier
-        let ours = response.notification.request.content.categoryIdentifier == "orca.update"
+        let ours = response.notification.request.content.categoryIdentifier.hasPrefix("orca.update")
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 guard ours else { return }
