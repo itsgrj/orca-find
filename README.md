@@ -1,16 +1,31 @@
-<img src="docs/readme/icon.png" width="96" alt="OrcaFind app icon">
+<p align="center">
+  <img src="docs/readme/icon.png" width="112" alt="OrcaFind app icon">
+</p>
 
-# OrcaFind
+<h1 align="center">OrcaFind</h1>
 
-Find any file on your Mac by asking for it.
+<p align="center">Find any file on your Mac by asking for it.</p>
 
-[![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-161616?style=flat-square)](LICENSE)
-[![macOS 14 Sonoma or later](https://img.shields.io/badge/macOS-14%20Sonoma%20or%20later-0f62fe?style=flat-square&logo=apple&logoColor=white)](#requirements)
-[![Latest release](https://img.shields.io/github/v/release/itsgrj/orca-find?style=flat-square&color=0f62fe)](https://github.com/itsgrj/orca-find/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/itsgrj/orca-find/total?style=flat-square&color=24a148)](https://github.com/itsgrj/orca-find/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/itsgrj/orca-find/build.yml?branch=main&style=flat-square&label=build)](https://github.com/itsgrj/orca-find/actions/workflows/build.yml)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-all%20rights%20reserved-161616?style=flat-square" alt="License: all rights reserved"></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/macOS-14%20Sonoma%20or%20later-0f62fe?style=flat-square&logo=apple&logoColor=white" alt="macOS 14 Sonoma or later"></a>
+  <a href="https://github.com/itsgrj/orca-find/releases/latest"><img src="https://img.shields.io/github/v/release/itsgrj/orca-find?style=flat-square&color=0f62fe" alt="Latest release"></a>
+  <a href="https://github.com/itsgrj/orca-find/releases"><img src="https://img.shields.io/github/downloads/itsgrj/orca-find/total?style=flat-square&color=24a148" alt="Downloads"></a>
+  <a href="https://github.com/itsgrj/orca-find/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/itsgrj/orca-find/build.yml?branch=main&style=flat-square&label=build" alt="Build"></a>
+</p>
 
-[![Download for Mac](https://img.shields.io/badge/Download%20for%20Mac-0f62fe?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/itsgrj/orca-find/releases/latest/download/OrcaFind.dmg)
+<br>
+
+<p align="center">
+  <a href="https://github.com/itsgrj/orca-find/releases/latest/download/OrcaFind.dmg"><img src="docs/readme/download-button.png" width="240" alt="Download OrcaFind for Mac"></a>
+</p>
+
+<p align="center">
+  <sub>macOS 14 Sonoma or later · Apple silicon (M1 or newer)</sub><br>
+  <sub><a href="https://github.com/itsgrj/orca-find/releases/latest">What's new in the latest version</a> · <a href="https://github.com/itsgrj/orca-find/releases">All releases</a></sub>
+</p>
+
+<br>
 
 ![OrcaFind, a file finder for macOS that understands plain English](docs/readme/banner.jpg)
 
