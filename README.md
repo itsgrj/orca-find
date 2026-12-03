@@ -10,7 +10,6 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-all%20rights%20reserved-161616?style=flat-square" alt="License: all rights reserved"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/macOS-14%20Sonoma%20or%20later-0f62fe?style=flat-square&logo=apple&logoColor=white" alt="macOS 14 Sonoma or later"></a>
   <a href="https://github.com/itsgrj/orca-find/releases/latest"><img src="https://img.shields.io/github/v/release/itsgrj/orca-find?style=flat-square&color=0f62fe" alt="Latest release"></a>
-  <a href="https://github.com/itsgrj/orca-find/releases"><img src="https://img.shields.io/github/downloads/itsgrj/orca-find/total?style=flat-square&color=24a148" alt="Downloads"></a>
   <a href="https://github.com/itsgrj/orca-find/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/itsgrj/orca-find/build.yml?branch=main&style=flat-square&label=build" alt="Build"></a>
 </p>
 
