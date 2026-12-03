@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <sub>macOS 14 Sonoma or later · Apple silicon (M1 or newer)</sub><br>
+  <sub>Free · macOS 14 Sonoma or later · Apple silicon (M1 or newer)</sub><br>
   <sub><a href="https://github.com/itsgrj/orca-find/releases/latest">What's new in the latest version</a> · <a href="https://github.com/itsgrj/orca-find/releases">All releases</a></sub>
 </p>
 
