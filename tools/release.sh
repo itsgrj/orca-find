@@ -68,24 +68,27 @@ appcast = f'''<?xml version="1.0" encoding="utf-8"?>
 '''
 open("build/appcast.xml", "w").write(appcast)
 md = "\n".join(f'- **{n["title"]}.** {n["detail"]}' for n in notes)
-md += "\n\n**New here?** Download **OrcaFind-%s.dmg**, open it and drag OrcaFind into Applications.\n" % v
+md += "\n\n**New here?** Download **OrcaFind.dmg**, open it and drag OrcaFind into Applications.\n"
 md += "**Already have Orca?** It updates itself. Open the menu bar list or the Update button in the window.\n"
 open("build/release-notes.md", "w").write(md)
 PY
-echo "✓ build/appcast.xml, $ZIP, build/OrcaFind-$VERSION.dmg"
+# The disk image goes up as plain "OrcaFind.dmg", so the README's Download button can point straight at
+# releases/latest/download/OrcaFind.dmg and always fetch the newest version in one click.
+cp "build/OrcaFind-$VERSION.dmg" build/OrcaFind.dmg
+echo "✓ build/appcast.xml, $ZIP, build/OrcaFind.dmg"
 
 if [[ "${1:-}" == "--publish" ]]; then
   # Draft first, then each file (a retried upload replaces instead of failing), then go live — so a slow
   # upload never leaves a half-published release that installed copies would try to read.
   gh release view "v$VERSION" -R "$REPO" >/dev/null 2>&1 || \
     gh release create "v$VERSION" -R "$REPO" --draft --title "OrcaFind $VERSION" --notes-file build/release-notes.md --target main
-  for f in build/appcast.xml "$ZIP" "build/OrcaFind-$VERSION.dmg"; do
+  for f in build/appcast.xml "$ZIP" build/OrcaFind.dmg; do
     for try in 1 2 3; do gh release upload "v$VERSION" -R "$REPO" "$f" --clobber && break; sleep 5; done
   done
   LEN="$(gh release view "v$VERSION" -R "$REPO" --json assets -q '.assets[] | select(.name=="OrcaFind.zip") | .size')"
   [[ "$LEN" == "$(stat -f %z "$ZIP")" ]] || { echo "Uploaded zip size ($LEN) doesn't match; release left as a draft."; exit 1; }
   gh release edit "v$VERSION" -R "$REPO" --draft=false --latest
-  echo "✓ Published. Every Orca checks within a day; the new version goes in when people quit Orca."
+  echo "✓ Published. Installed copies notice it within about 15 minutes (1.2.0 and older: within a day)."
 else
   echo "Nothing published. Run again with --publish to put v$VERSION on GitHub."
 fi

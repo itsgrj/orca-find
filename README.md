@@ -10,7 +10,7 @@ Find any file on your Mac by asking for it.
 [![Downloads](https://img.shields.io/github/downloads/itsgrj/orca-find/total?style=flat-square&color=24a148)](https://github.com/itsgrj/orca-find/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/itsgrj/orca-find/build.yml?branch=main&style=flat-square&label=build)](https://github.com/itsgrj/orca-find/actions/workflows/build.yml)
 
-[![Download for Mac](https://img.shields.io/badge/Download%20for%20Mac-0f62fe?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/itsgrj/orca-find/releases/latest)
+[![Download for Mac](https://img.shields.io/badge/Download%20for%20Mac-0f62fe?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/itsgrj/orca-find/releases/latest/download/OrcaFind.dmg)
 
 ![OrcaFind, a file finder for macOS that understands plain English](docs/readme/banner.jpg)
 
@@ -20,7 +20,7 @@ Everything runs on your Mac. Indexing, text recognition, duplicate detection, vo
 
 ## Get started
 
-1. Download **OrcaFind.zip** from the [latest release](https://github.com/itsgrj/orca-find/releases/latest), unzip it and drag **OrcaFind** into Applications.
+1. Download **[OrcaFind.dmg](https://github.com/itsgrj/orca-find/releases/latest/download/OrcaFind.dmg)**, open it and drag **OrcaFind** into Applications.
 2. Open it. The first time, macOS says it can't check the app, because it isn't notarized yet. Go to **System Settings › Privacy & Security** and click **Open Anyway**.
 3. Allow Desktop, Documents and Downloads when asked. Orca only reads them on this Mac.
 4. Type or say what you're looking for. Press **⇧⌘Space** from any app for Quick Search, and **⌥⇧Space** to grab something on screen.
