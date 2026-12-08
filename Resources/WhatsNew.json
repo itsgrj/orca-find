@@ -1,8 +1,20 @@
 {
-  "version": "1.2.1",
+  "version": "1.2.2",
   "notes": [
-    { "symbol": "arrow.down.circle", "title": "Updates arrive within minutes", "detail": "Orca now notices a new version within about 15 minutes instead of once a day, gets it ready in the background and lets you know straight away." },
-    { "symbol": "sparkles", "title": "Restart in one click", "detail": "When a new version is ready, a small note in the bottom-left corner of the window and in the menu bar says so, with a Restart button right next to it." },
-    { "symbol": "rectangle.compress.vertical", "title": "A tidier top bar in small windows", "detail": "Tab names and the Update button stay on one line, even in the smallest window." }
+    {
+      "symbol": "line.3.horizontal.decrease.circle",
+      "title": "Narrow menu bar results by kind",
+      "detail": "Under the best matches in the menu bar, pick PDFs, Images or another kind of file to see only those. Show all keeps your choice."
+    },
+    {
+      "symbol": "square.on.square",
+      "title": "Drag several files out at once",
+      "detail": "In the menu bar list, ⌘-click to pick files one by one or ⇧-click to pick a run of them, then drag them all out together."
+    },
+    {
+      "symbol": "square.grid.2x2",
+      "title": "Card size, explained",
+      "detail": "It now sits under Look in Settings, says what it changes, and works the same in every place."
+    }
   ]
 }
