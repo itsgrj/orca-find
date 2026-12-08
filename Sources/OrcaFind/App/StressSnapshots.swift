@@ -206,6 +206,57 @@ enum StressSnapshots {
                 await shot(SmartFolderSheet(draft: draft), "st-panel-rules-sheet-long", NSSize(width: 840, height: 590))
                 await shot(SmartFolderSheet(draft: draft), "st-panel-rules-sheet-long-dark", NSSize(width: 840, height: 590), dark: true)
             }
+            // Menu bar search narrowed by file type (the user's case, 7 Dec: "rocketlane", then just the PDFs).
+            if want("st-menusearch") {
+                let ms = MenuBarController.shared.search
+                let files = state.index.items.filter { !$0.isFolder }
+                func some(_ exts: Set<String>, _ n: Int) -> [FileItem] {
+                    Array(files.filter { exts.contains($0.ext.lowercased()) }.sorted { $0.name.count > $1.name.count }.prefix(n))
+                }
+                var mixed: [FileItem] = some(["pdf"], 4)
+                mixed += some(["md"], 3)
+                mixed += some(["png", "jpg", "jpeg"], 2)
+                mixed += some(["docx", "doc"], 2)
+                mixed += some(["xlsx", "csv", "numbers"], 2)
+                mixed += some(["mp4", "mov"], 1)
+                mixed += some(["zip"], 1)
+                let pdfType = MenuSearchType.order[0]
+                // Last number: how many of the shown files are picked (⌘-click) to drag out together (8 Dec).
+                let cases: [(String, [FileItem], MenuSearchType?, Bool, Int)] = [
+                    ("st-menusearch-all", mixed, nil, false, 0),
+                    ("st-menusearch-pdfs", mixed, pdfType, false, 0),
+                    ("st-menusearch-pdfs-dark", mixed, pdfType, true, 0),
+                    ("st-menusearch-one-type", some(["pdf"], 5), nil, false, 0),
+                    ("st-menusearch-one-result", some(["pdf"], 1), nil, false, 0),
+                    ("st-menusearch-picked-all", mixed, pdfType, false, 4),
+                    ("st-menusearch-picked-dark", mixed, pdfType, true, 4),
+                    ("st-menusearch-picked-one", mixed, nil, false, 1),
+                ]
+                for (name, items, type, dark, picks) in cases where want(name) {
+                    ms.query = "rocketlane"
+                    try? await Task.sleep(nanoseconds: 1_200_000_000)
+                    ms.results = items
+                    MenuUI.shared.searchType = type
+                    let shown = MenuSearchType.narrow(items, to: type)
+                    MenuUI.shared.picked = Set(shown.prefix(picks).map(\.id))
+                    await shot(MenuBarView().fixedSize().background(Color(white: dark ? 0.12 : 0.92)), name, NSSize(width: 460, height: 640), dark: dark)
+                }
+                ms.query = ""; ms.results = []; MenuUI.shared.searchType = nil
+                // The downloads list with three files picked, one of them further down.
+                if want("st-menusearch-picked-downloads") {
+                    let recent = state.homeStats.recentDownloads
+                    MenuUI.shared.picked = Set([0, 1, 4].compactMap { recent.indices.contains($0) ? recent[$0].id : nil })
+                    await shot(MenuBarView().fixedSize().background(Color(white: 0.92)), "st-menusearch-picked-downloads", NSSize(width: 460, height: 640))
+                }
+                MenuUI.shared.clearPicks()
+                // The row tooltip with the pointer at the far right and at the very bottom (user's screenshot, 8 Dec:
+                // it ran off the right edge and a row's folder tag drew over it).
+                for (name, at) in [("st-menusearch-tip-right", CGPoint(x: 412, y: 230)), ("st-menusearch-tip-bottom", CGPoint(x: 300, y: 5000))] where want(name) {
+                    MenuUI.shared.tip = ("stress", at)
+                    await shot(MenuBarView().fixedSize().background(Color(white: 0.92)), name, NSSize(width: 460, height: 640))
+                }
+                MenuUI.shared.tip = nil
+            }
             // Copy with details cards: the picture with what was said written underneath (chat apps drop text pasted with a picture).
             if want("st-aicard") {
                 for (slug, title) in Nasty.captureTitles {

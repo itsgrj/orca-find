@@ -42,8 +42,35 @@ final class MenuUI {
     static let shared = MenuUI()
     /// Bumped each time the dropdown opens (focuses the search box, resets the tab).
     var openToken = 0
-    var tab: MenuKind = .all
+    var tab: MenuKind = .all { didSet { if tab != oldValue { clearPicks() } } }
+    /// The file type chosen under a search's best matches (nil: all). Cleared when the words change.
+    var searchType: MenuSearchType? { didSet { if searchType != oldValue { clearPicks() } } }
     var toast: MenuToastInfo?
+
+    /// Files picked with ⌘-click or ⇧-click, to drag out together. `order` is the list on screen, for ⇧-click ranges.
+    var picked: Set<String> = []
+    /// The row tooltip: which row asked for it and where the pointer is, in the panel's coordinates.
+    /// It's drawn above the whole panel so other rows can't cover it and it can't run off an edge.
+    var tip: (id: String, at: CGPoint)?
+    var anchor: String?
+    var order: [String] = []
+
+    /// Multi-file drags need macOS 26; before that a click just opens the file.
+    static var canPick: Bool { if #available(macOS 26.0, *) { return true } else { return false } }
+
+    func pick(_ id: String, range: Bool) {
+        if range, let a = anchor, let i = order.firstIndex(of: a), let j = order.firstIndex(of: id) {
+            picked.formUnion(order[min(i, j)...max(i, j)])
+        } else {
+            if picked.remove(id) == nil { picked.insert(id) }
+            anchor = id
+        }
+    }
+
+    func clearPicks() {
+        if !picked.isEmpty { picked = [] }
+        anchor = nil
+    }
 }
 
 struct MenuToastInfo: Identifiable {
@@ -121,11 +148,32 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         guard let p = dropdown else { return }
         search.query = ""
         MenuUI.shared.tab = .all
+        MenuUI.shared.searchType = nil
+        MenuUI.shared.clearPicks()
         MenuUI.shared.openToken += 1
         place(p)
         p.makeKeyAndOrderFront(nil)
         item?.button?.highlight(true)
         installMonitors()
+    }
+
+    /// A click on a file: ⌘ picks or unpicks it, ⇧ picks everything from the last pick to here, a plain click opens it.
+    func click(_ item: FileItem) {
+        let mods = NSEvent.modifierFlags
+        if MenuUI.canPick && (mods.contains(.command) || mods.contains(.shift)) {
+            MenuUI.shared.pick(item.id, range: mods.contains(.shift))
+        } else {
+            close(); FileActions.open([item])
+        }
+    }
+
+    /// The picked files in on-screen order.
+    var pickedItems: [FileItem] {
+        let ui = MenuUI.shared
+        guard !ui.picked.isEmpty else { return [] }
+        let all = search.query.isEmpty ? AppState.shared.homeStats.recentDownloads : search.results
+        let lookup = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return ui.order.filter(ui.picked.contains).compactMap { lookup[$0] }
     }
 
     func close() {
@@ -333,11 +381,14 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         if type == .keyDown {
             guard window === p else { return true }
             switch keyCode {
-            case 53:                                             // esc: clear the search, then close
-                if !search.query.isEmpty { search.query = "" } else { close() }
+            case 53:                                             // esc: unpick, then clear the search, then close
+                if !MenuUI.shared.picked.isEmpty { MenuUI.shared.clearPicks() }
+                else if !search.query.isEmpty { search.query = "" } else { close() }
                 return false
-            case 36, 76:                                         // return opens the top match
-                if let first = search.results.first, !search.query.isEmpty { close(); FileActions.open([first]); return false }
+            case 36, 76:                                         // return opens the picked files, else the top match
+                let picks = pickedItems
+                if !picks.isEmpty { close(); FileActions.open(picks); return false }
+                if let first = MenuSearchType.narrow(search.results, to: MenuUI.shared.searchType).first, !search.query.isEmpty { close(); FileActions.open([first]); return false }
                 return true
             default: return true
             }
@@ -380,6 +431,59 @@ private final class StatusOverlay: NSView {
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { .generic }
     override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { false }
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool { false }
+}
+
+// MARK: - File types a search can narrow to
+
+/// The chips under a menu bar search's best matches. They name the real type (PDFs, Word docs) rather than the
+/// downloads tabs' broad kinds, so "rocketlane" then PDFs leaves just the PDFs. `word` is what the full search
+/// understands for the same type, so "Show all in OrcaFind" lands on the same files.
+struct MenuSearchType: Hashable {
+    let label: String
+    let word: String
+    var exts: Set<String> = []
+    var category: FileCategory?
+
+    func matches(_ i: FileItem) -> Bool { Self.of(i) == self }
+
+    /// Exact types first, then the broad kinds for everything else.
+    static let order: [MenuSearchType] = [
+        .init(label: "PDFs", word: "pdfs", exts: ["pdf"]),
+        .init(label: "Word docs", word: "word docs", exts: ["doc", "docx"]),
+        .init(label: "Spreadsheets", word: "spreadsheets", exts: ["xls", "xlsx", "csv", "tsv", "numbers", "ods"]),
+        .init(label: "Slides", word: "presentations", exts: ["ppt", "pptx", "key", "odp"]),
+        .init(label: "Markdown", word: "markdown", exts: ["md", "markdown"]),
+        .init(label: "Text files", word: "text files", exts: ["txt", "rtf", "text"]),
+        .init(label: "eBooks", word: "ebooks", exts: ["epub", "mobi", "azw3"]),
+        .init(label: "Installers", word: "installers", exts: ["dmg", "pkg", "mpkg"]),
+        .init(label: "Images", word: "images", category: .images),
+        .init(label: "Videos", word: "videos", category: .videos),
+        .init(label: "Audio", word: "music", category: .music),
+        .init(label: "Archives", word: "archives", category: .archives),
+        .init(label: "Apps", word: "apps", category: .apps),
+    ]
+
+    /// The type a file counts as, or nil when none fits (it still shows under All).
+    static func of(_ i: FileItem) -> MenuSearchType? {
+        let ext = i.ext.lowercased()
+        return order.first { $0.exts.contains(ext) } ?? order.first { $0.category != nil && $0.category == i.category }
+    }
+
+    /// The types among the results, most common first, at most four (the rest stay under All and Show all).
+    static func present(in items: [FileItem]) -> [(type: MenuSearchType, count: Int)] {
+        var counts: [MenuSearchType: Int] = [:]
+        for i in items { if let t = of(i) { counts[t, default: 0] += 1 } }
+        return order.compactMap { t in counts[t].map { (t, $0) } }
+            .enumerated().sorted { $0.element.1 != $1.element.1 ? $0.element.1 > $1.element.1 : $0.offset < $1.offset }
+            .map(\.element).prefix(4).map { $0 }
+    }
+
+    /// The results for the chosen type; all of them when none is chosen or it isn't among these results.
+    static func narrow(_ items: [FileItem], to type: MenuSearchType?) -> [FileItem] {
+        guard let type else { return items }
+        let some = items.filter(type.matches)
+        return some.isEmpty ? items : some
+    }
 }
 
 // MARK: - Kinds of download (the tabs)
@@ -482,6 +586,8 @@ struct MenuBarView: View {
     @FocusState private var searchFocused: Bool
     /// The download list's full height, so a short list doesn't sit in a tall empty box.
     @State private var listHeight: CGFloat = 0
+    /// Ties each file to its list, so dragging a picked file takes every picked file with it.
+    @Namespace private var dragSpace
 
     private var query: String { search.query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -490,14 +596,18 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 0) {
             if p.menuShowSearch { searchBox }
             if p.menuShowSearch && !query.isEmpty { results } else { downloads }
+            pickedBar
             player
             Rectangle().fill(MenuLook.divider).frame(height: 1).padding(.top, 6)
             footer
         }
         .frame(width: 420)
+        .coordinateSpace(.named(MenuTipLayer.space))
+        .overlay(alignment: .topLeading) { MenuTipLayer() }
         .modifier(MenuChrome())
         .onChange(of: ui.openToken) { _, _ in DispatchQueue.main.async { searchFocused = true } }
         .onAppear { searchFocused = true }
+        .onChange(of: search.query) { _, _ in ui.searchType = nil; ui.clearPicks() }
     }
 
     // MARK: Search
@@ -533,20 +643,35 @@ struct MenuBarView: View {
 
     @ViewBuilder private var results: some View {
         let found = search.results
+        let types = MenuSearchType.present(in: found)
+        let showTypes = types.count >= 2
+        let type = showTypes ? types.first(where: { $0.type == ui.searchType })?.type : nil
+        let shown = MenuSearchType.narrow(found, to: type)
         header(found.isEmpty ? "Searching" : "Best matches", trailing: nil)
+        if showTypes {
+            FadingRow(fade: 24) {
+                HStack(spacing: 4) {
+                    chip("All", found.count, on: type == nil) { ui.searchType = nil }
+                    ForEach(types, id: \.type) { t in chip(t.type.label, t.count, on: type == t.type) { ui.searchType = t.type } }
+                }
+            }
+            .padding(.leading, 10).padding(.bottom, 6)
+        }
         if found.isEmpty {
             Text(search.understanding ? "Reading your sentence…" : "No files match. Try saying it differently.")
                 .font(DS.bodySM).foregroundStyle(MenuLook.text2).frame(maxWidth: .infinity).padding(.vertical, 22)
         } else {
-            rows(Array(found.prefix(8)), reasons: true)
+            rows(Array(shown.prefix(8)), reasons: true)
+                .modifier(MenuDragList(items: Array(shown.prefix(8)), namespace: dragSpace))
             Rectangle().fill(MenuLook.divider).frame(height: 1).padding(.top, 6)
             Button {
-                let q = search.query
+                // The full search gets the type as a word ("rocketlane pdfs"), so it shows the same files.
+                let q = search.query.trimmingCharacters(in: .whitespacesAndNewlines) + (type.map { " " + $0.word } ?? "")
                 MenuBarController.shared.openApp { AppState.shared.beginSearch(q) }
             } label: {
                 HStack {
                     Image(systemName: "magnifyingglass")
-                    Text(found.count >= 40 ? "Show all results in OrcaFind" : "Show all \(found.count) in OrcaFind")
+                    Text(showAllLabel(found: found.count, shown: shown.count, type: type))
                     Spacer()
                 }
                 .font(DS.bodySM).foregroundStyle(DS.link)
@@ -554,6 +679,31 @@ struct MenuBarView: View {
             }
             .buttonStyle(.plainHand).handCursor()
         }
+    }
+
+    /// How many files are picked, and the way to unpick them. Only there while something is picked.
+    @ViewBuilder private var pickedBar: some View {
+        let n = ui.picked.count
+        if n > 0 {
+            Rectangle().fill(MenuLook.divider).frame(height: 1)
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
+                Text(n == 1 ? "1 picked · ⌘-click to add more" : "\(n) picked · drag any of them to take all \(n)")
+                    .foregroundStyle(MenuLook.text).lineLimit(1)
+                Spacer(minLength: 6)
+                Button("Clear") { ui.clearPicks() }
+                    .buttonStyle(.plainHand).foregroundStyle(DS.link).handCursor()
+            }
+            .font(DS.bodySM)
+            .padding(.horizontal, 14).padding(.vertical, 9)
+        }
+    }
+
+    /// Results stop at 40, so past that the count would be wrong: say "all" without a number.
+    private func showAllLabel(found: Int, shown: Int, type: MenuSearchType?) -> String {
+        if found < 40 && shown == 1 { return "Show in OrcaFind" }
+        guard let type else { return found >= 40 ? "Show all results in OrcaFind" : "Show all \(found) in OrcaFind" }
+        return found >= 40 ? "Show all \(type.label) in OrcaFind" : "Show all \(shown) \(type.label) in OrcaFind"
     }
 
     // MARK: Downloads
@@ -579,6 +729,7 @@ struct MenuBarView: View {
                 .font(DS.bodySM).foregroundStyle(MenuLook.text2).frame(maxWidth: .infinity).padding(24)
         } else {
             downloadList(items, tab: tab, headed: all.first.map { MenuDay.of($0.added ?? $0.activityDate) })
+                .modifier(MenuDragList(items: items, namespace: dragSpace))
         }
     }
 
@@ -599,7 +750,7 @@ struct MenuBarView: View {
                         if tab == .images {
                             imageGrid(g.items)
                         } else {
-                            ForEach(g.items) { MenuDownloadRow(item: $0) }
+                            ForEach(g.items) { MenuDownloadRow(item: $0, dragSpace: dragSpace) }
                         }
                     }
                     listEnd(count: items.count)
@@ -645,9 +796,13 @@ struct MenuBarView: View {
     }
 
     private func tabChip(_ k: MenuKind, _ n: Int, on: Bool) -> some View {
-        Button { ui.tab = k } label: {
+        chip(k.title, n, on: on) { ui.tab = k }
+    }
+
+    private func chip(_ title: String, _ n: Int, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 4) {
-                Text(k.title).font(DS.bodySM)
+                Text(title).font(DS.bodySM).lineLimit(1).fixedSize()
                 Text("\(n)").font(DS.caption).opacity(on ? 0.7 : 0.55)
             }
             // Solid colours for the chosen tab: on glass, .primary turns see-through and the label washes out.
@@ -662,7 +817,7 @@ struct MenuBarView: View {
     @ViewBuilder private func rows(_ items: [FileItem], reasons: Bool) -> some View {
         let list = VStack(spacing: 1) {
             ForEach(items) { i in
-                MenuDownloadRow(item: i, reason: reasons ? SearchEngine.reason(for: i, search.parsed) : nil)
+                MenuDownloadRow(item: i, reason: reasons ? SearchEngine.reason(for: i, search.parsed) : nil, dragSpace: dragSpace)
             }
         }
         .padding(.horizontal, 6)
@@ -671,7 +826,7 @@ struct MenuBarView: View {
 
     private func imageGrid(_ items: [FileItem]) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-            ForEach(items) { MenuImageCell(item: $0) }
+            ForEach(items) { MenuImageCell(item: $0, dragSpace: dragSpace) }
         }
         .padding(.horizontal, 4).padding(.bottom, 4)
     }
@@ -777,6 +932,21 @@ private struct MenuFileMenu: ViewModifier {
     let item: FileItem
     func body(content: Content) -> some View {
         content.contextMenu {
+            // Right-click on one of several picked files: act on all of them.
+            let picks = MenuUI.shared.picked.contains(item.id) ? MenuBarController.shared.pickedItems : []
+            if picks.count > 1 {
+                Button("Open \(picks.count) Files") { MenuBarController.shared.close(); FileActions.open(picks) }
+                Button("Show in Finder") { MenuBarController.shared.close(); FileActions.revealInFinder(picks) }
+                Divider()
+                Button("Copy \(picks.count) Files") { FileActions.copy(picks) }
+                Button("Copy as Paths") { FileActions.copyPath(picks) }
+            } else {
+                single
+            }
+        }
+    }
+
+    @ViewBuilder private var single: some View {
             Button("Open") { MenuBarController.shared.close(); FileActions.open([item]) }
             Button("Quick Look") {
                 MenuBarController.shared.close()
@@ -790,6 +960,45 @@ private struct MenuFileMenu: ViewModifier {
             Button("Copy as Path") { FileActions.copyPath([item]) }
             Divider()
             Button("Move to Trash", role: .destructive) { MenuBarController.shared.trash(item) }
+    }
+}
+
+/// Dragging a file out of the dropdown. A picked file drags every picked file in its list (macOS 26);
+/// any other file drags just itself, with a small preview instead of the whole row.
+private struct MenuDrag<P: View>: ViewModifier {
+    let item: FileItem
+    let picked: Bool
+    let namespace: Namespace.ID?
+    let onStart: () -> Void
+    @ViewBuilder let preview: () -> P
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *), picked {
+            content.draggable(containerItemID: item.id, containerNamespace: namespace)
+        } else {
+            content.onDrag { onStart(); return NSItemProvider(object: item.url as NSURL) } preview: { preview() }
+        }
+    }
+}
+
+/// The list the picked files are dragged from, and which of them are picked.
+private struct MenuDragList: ViewModifier {
+    let items: [FileItem]
+    let namespace: Namespace.ID
+    private var ui = MenuUI.shared
+    init(items: [FileItem], namespace: Namespace.ID) { self.items = items; self.namespace = namespace }
+    func body(content: Content) -> some View {
+        let ids = items.map(\.id)
+        if #available(macOS 26.0, *) {
+            content
+                .dragContainer(for: DragFile.self, in: namespace) { (dragged: [String]) -> [DragFile] in
+                    let lookup = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                    return dragged.compactMap { lookup[$0] }.map { DragFile(id: $0.id, url: $0.url) }
+                }
+                .dragContainerSelection(ids.filter(ui.picked.contains), containerNamespace: namespace)
+                .dragPreviewsFormation(.stack)
+                .onChange(of: ids, initial: true) { _, now in ui.order = now }
+        } else {
+            content.onChange(of: ids, initial: true) { _, now in ui.order = now }
         }
     }
 }
@@ -797,11 +1006,17 @@ private struct MenuFileMenu: ViewModifier {
 struct MenuDownloadRow: View {
     let item: FileItem
     var reason: String? = nil
+    var dragSpace: Namespace.ID? = nil
+    private var ui = MenuUI.shared
+    private var picked: Bool { ui.picked.contains(item.id) }
+
+    init(item: FileItem, reason: String? = nil, dragSpace: Namespace.ID? = nil) {
+        self.item = item; self.reason = reason; self.dragSpace = dragSpace
+    }
     @State private var hovering = false
     @State private var showTip = false
     @State private var tipTask: Task<Void, Never>?
     @State private var pointer: CGPoint = .zero
-    @State private var rowWidth: CGFloat = 408
     @State private var pressed = false
     @State private var mouseMonitor: Any?
 
@@ -827,22 +1042,18 @@ struct MenuDownloadRow: View {
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
-        .background(RoundedRectangle(cornerRadius: 8).fill(hovering ? MenuLook.hover : AnyShapeStyle(.clear)))
+        .background(RoundedRectangle(cornerRadius: 8).fill(
+            picked ? AnyShapeStyle(Color.accentColor.opacity(hovering ? 0.26 : 0.18)) : (hovering ? MenuLook.hover : AnyShapeStyle(.clear))))
         .contentShape(Rectangle())
         // Our own tooltip: it appears after a short rest and sits just below the pointer, following it along the row.
-        .background(GeometryReader { g in Color.clear.onAppear { rowWidth = g.size.width }.onChange(of: g.size.width) { _, w in rowWidth = w } })
-        .overlay(alignment: .topLeading) {
-            if showTip {
-                MenuTooltip(text: "Drag into any app", symbol: "hand.draw")
-                    .offset(x: min(max(pointer.x - 6, 0), rowWidth - 150), y: pointer.y + 18)
-                    .allowsHitTesting(false).transition(.opacity)
-            }
+        .onChange(of: showTip) { _, on in
+            if on { ui.tip = (item.id, pointer) } else if ui.tip?.id == item.id { ui.tip = nil }
         }
-        .zIndex(showTip ? 1 : 0)
-        .onContinuousHover(coordinateSpace: .local) { phase in
+        .onContinuousHover(coordinateSpace: .named(MenuTipLayer.space)) { phase in
             switch phase {
             case .active(let at):
                 pointer = at
+                if showTip { ui.tip = (item.id, at) }
                 if pressed && NSEvent.pressedMouseButtons == 0 { pressed = false }   // a drag ended elsewhere
                 if !hovering {
                     hovering = true
@@ -862,18 +1073,15 @@ struct MenuDownloadRow: View {
             }
         }
         .modifier(GrabCursor(pressed: pressed, hovering: hovering))
-        .onDisappear { watchPresses(false) }
-        .onTapGesture { MenuBarController.shared.close(); FileActions.open([item]) }
-        // Drag just the file (thumbnail + name), not the whole row with its source chip.
-        .onDrag {
-            tipTask?.cancel(); showTip = false
-            return NSItemProvider(object: item.url as NSURL)
-        } preview: {
+        .onDisappear { watchPresses(false); if ui.tip?.id == item.id { ui.tip = nil } }
+        .onTapGesture { MenuBarController.shared.click(item) }
+        .modifier(MenuDrag(item: item, picked: picked, namespace: dragSpace, onStart: { tipTask?.cancel(); showTip = false }) {
+            // Drag just the file (thumbnail + name), not the whole row with its source chip.
             HStack(spacing: 8) {
                 thumb
                 Text(item.name).font(DS.bodySM).lineLimit(1).truncationMode(.middle).frame(maxWidth: 220, alignment: .leading)
             }
-        }
+        })
         .modifier(MenuFileMenu(item: item))
     }
 
@@ -892,20 +1100,28 @@ struct MenuDownloadRow: View {
 /// Images tab: pictures you recognise at a glance instead of file names.
 private struct MenuImageCell: View {
     let item: FileItem
+    var dragSpace: Namespace.ID?
+    private var ui = MenuUI.shared
     @State private var hovering = false
+
+    init(item: FileItem, dragSpace: Namespace.ID?) { self.item = item; self.dragSpace = dragSpace }
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Thumb(item: item, size: 180, mode: .fill)
                 .frame(maxWidth: .infinity).frame(height: 68)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(hovering ? 0.35 : 0.08)))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(
+                    ui.picked.contains(item.id) ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.primary.opacity(hovering ? 0.35 : 0.08)),
+                    lineWidth: ui.picked.contains(item.id) ? 2.5 : 1))
             Text(item.name).font(DS.caption).foregroundStyle(MenuLook.text2).lineLimit(1).truncationMode(.middle)
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .modifier(GrabCursor(pressed: false, hovering: hovering))
-        .onTapGesture { MenuBarController.shared.close(); FileActions.open([item]) }
-        .onDrag { NSItemProvider(object: item.url as NSURL) }
+        .onTapGesture { MenuBarController.shared.click(item) }
+        .modifier(MenuDrag(item: item, picked: ui.picked.contains(item.id), namespace: dragSpace, onStart: {}) {
+            Thumb(item: item, size: 120, mode: .fill).frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 8))
+        })
         .modifier(MenuFileMenu(item: item))
     }
 }
@@ -1020,6 +1236,28 @@ struct MenuTooltip: View {
         .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary.opacity(0.15)))
         .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
         .fixedSize()
+    }
+}
+
+/// The row tooltip, drawn over the whole dropdown: just below the pointer, kept 8 pt inside the panel's sides,
+/// and above the pointer when there's no room below.
+struct MenuTipLayer: View {
+    static let space = "menu-panel"
+    private var ui = MenuUI.shared
+    @State private var size = CGSize(width: 260, height: 22)
+    var body: some View {
+        GeometryReader { g in
+            if let tip = ui.tip {
+                let x = min(max(tip.at.x - 6, 8), g.size.width - size.width - 8)
+                let below = tip.at.y + 18
+                let y = min(below + size.height > g.size.height - 8 ? tip.at.y - size.height - 10 : below, g.size.height - size.height - 8)
+                MenuTooltip(text: MenuUI.canPick ? "Drag into any app · ⌘-click to pick more" : "Drag into any app", symbol: "hand.draw")
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+                    .offset(x: max(x, 8), y: y)
+                    .transition(.opacity)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
