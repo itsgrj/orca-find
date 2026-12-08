@@ -144,6 +144,10 @@ final class Preferences {
     var captureClips: Bool { didSet { d.set(captureClips, forKey: "captureClips") } }
     /// Let Apple Intelligence add one or two tags from the words and the picture.
     var captureAutoTags: Bool { didSet { d.set(captureAutoTags, forKey: "captureAutoTags") } }
+    /// One range for every card size control (Settings, Library toolbar, welcome steps, ⌘+ / ⌘−), so a slider
+    /// never sits stuck at its end because the keyboard went further than it can show.
+    static let cardSizeRange: ClosedRange<Double> = 110...320
+    static let cardSizeStep: Double = 24
     var cardSize: Double { didSet { d.set(cardSize, forKey: "cardSize") } }
     var viewMode: ViewMode { didSet { d.set(viewMode.rawValue, forKey: "viewMode") } }
     /// Recently removed opens in List; remembers Timeline if that was used last.
@@ -229,7 +233,7 @@ final class Preferences {
         // Holding used to be one flat list: each of those files becomes its own single-file stack.
         shelfStacks = d.array(forKey: "shelfStacks") as? [[String]] ?? (d.stringArray(forKey: "shelfHolding") ?? []).map { [$0] }
         captureAutoTags = d.object(forKey: "captureAutoTags") as? Bool ?? true
-        cardSize = d.object(forKey: "cardSize") as? Double ?? 168
+        cardSize = min(max(d.object(forKey: "cardSize") as? Double ?? 168, Self.cardSizeRange.lowerBound), Self.cardSizeRange.upperBound)
         viewMode = ViewMode(rawValue: d.string(forKey: "viewMode") ?? "") ?? .grid
         removedTimeline = d.bool(forKey: "removedTimeline")
         ocrEnabled = d.object(forKey: "ocrEnabled") as? Bool ?? true

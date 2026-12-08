@@ -1043,8 +1043,8 @@ final class AppState {
 
     // MARK: - View
 
-    func biggerCards() { prefs.cardSize = min(320, prefs.cardSize + 24) }
-    func smallerCards() { prefs.cardSize = max(96, prefs.cardSize - 24) }
+    func biggerCards() { prefs.cardSize = min(Preferences.cardSizeRange.upperBound, prefs.cardSize + Preferences.cardSizeStep) }
+    func smallerCards() { prefs.cardSize = max(Preferences.cardSizeRange.lowerBound, prefs.cardSize - Preferences.cardSizeStep) }
 
     func showToast(_ message: String, undo: (() -> Void)? = nil, seeRemoved: Bool = false) {
         toast = Toast(message: message, undo: undo, seeRemoved: seeRemoved)

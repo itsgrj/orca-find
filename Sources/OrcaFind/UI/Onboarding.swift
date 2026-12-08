@@ -177,7 +177,7 @@ private struct OnboardingLook: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         PixelLabel("Card size")
-                        Slider(value: $p.cardSize, in: 110...240).frame(width: 230)
+                        CardSizeSlider(value: $p.cardSize, trackWidth: 190)
                     }
                 }
                 .frame(width: 240, alignment: .leading)
@@ -191,7 +191,11 @@ private struct OnboardingLook: View {
     }
 
     private var preview: some View {
-        let w = CGFloat(state.prefs.cardSize) * 0.62
+        // Smallest to biggest card size maps onto folders 110…165 wide: two always fit side by side, and the folder
+        // drawing is never smaller than it can draw its name and count.
+        let r = Preferences.cardSizeRange
+        let t = (state.prefs.cardSize - r.lowerBound) / (r.upperBound - r.lowerBound)
+        let w = CGFloat(110 + min(max(t, 0), 1) * 55)
         return ZStack {
             AppBackground(style: state.prefs.background)
             HStack(spacing: 10) {

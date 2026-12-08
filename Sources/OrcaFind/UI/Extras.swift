@@ -108,13 +108,21 @@ struct SettingsView: View {
                 }
             }
             .padding(14)
+            Rectangle().fill(DS.border).frame(height: 1)
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Card size").font(DS.body).foregroundStyle(DS.text)
+                    Text("How big files look on Home, in Library and in search results. ⌘+ and ⌘− change it too.")
+                        .font(DS.caption).foregroundStyle(DS.text2).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                CardSizeSlider(value: $p.cardSize, trackWidth: 200).fixedSize()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
         }
         group("Quick Search") {
             line("Quick Search shortcut") { ShortcutRecorder(combo: $p.quickSearchHotKey) }
             line("Open OrcaFind at login", last: true) { Toggle("", isOn: Binding(get: { p.launchAtLogin }, set: { p.launchAtLogin = $0 })).toggleStyle(.switch).labelsHidden() }
-        }
-        group("Cards") {
-            line("Card size", last: true) { Slider(value: $p.cardSize, in: 110...320).frame(width: 220) }
         }
         UpdatesSettings()
     }

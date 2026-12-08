@@ -112,12 +112,8 @@ struct BrowseScreen: View {
                 }
                 .padding(2).background(RoundedRectangle(cornerRadius: 9).fill(DS.tertiary.opacity(0.6)))
                 if prefs.viewMode == .grid {
-                    HStack(spacing: 6) {
-                        Image(systemName: "square.grid.3x3").font(.system(size: 10)).foregroundStyle(DS.text2)
-                        Slider(value: $prefs.cardSize, in: 110...320).frame(width: 90).controlSize(.mini)
-                        Image(systemName: "square.grid.2x2").font(.system(size: 12)).foregroundStyle(DS.text2)
-                    }
-                    .help("Card size (⌘+ / ⌘−)")
+                    CardSizeSlider(value: $prefs.cardSize, trackWidth: 90, mini: true)
+                        .help("Card size (⌘+ / ⌘−)")
                 }
                 IconBtn(symbol: "sidebar.right", selected: state.showInspector, help: "Inspector (⌘I)") { state.showInspector.toggle() }
             }

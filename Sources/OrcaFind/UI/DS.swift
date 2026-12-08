@@ -102,6 +102,23 @@ struct PixelLabel: View {
     }
 }
 
+/// The card size slider with a small grid at the "smaller" end and a big grid at the "bigger" end, so it's clear
+/// which way makes cards bigger. Used in Settings, the Library toolbar and the welcome steps.
+struct CardSizeSlider: View {
+    @Binding var value: Double
+    var trackWidth: CGFloat
+    var mini = false
+    var body: some View {
+        HStack(spacing: mini ? 6 : 8) {
+            Image(systemName: "square.grid.3x3").font(.system(size: mini ? 10 : 11)).foregroundStyle(DS.text2)
+            Slider(value: $value, in: Preferences.cardSizeRange).frame(width: trackWidth).controlSize(mini ? .mini : .regular)
+            Image(systemName: "square.grid.2x2").font(.system(size: mini ? 12 : 14)).foregroundStyle(DS.text2)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Card size")
+    }
+}
+
 struct CardBackground: ViewModifier {
     var radius: CGFloat = 16
     var fill: Color = DS.surface
