@@ -154,7 +154,7 @@ final class QuickSearchController: NSObject, NSWindowDelegate {
             } else if mods.contains(.option) {
                 FileActions.revealInFinder([item])
             } else {
-                FileActions.open([item])
+                AppState.shared.openInOrca(item)
             }
             return true
         default:
@@ -210,7 +210,7 @@ struct QuickSearchView: View {
                                 .id(item.id)
                                 .onTapGesture {
                                     model.selected = i
-                                    if NSApp.currentEvent?.clickCount ?? 1 >= 2 { QuickSearchController.shared.hide(); FileActions.open([item]) }
+                                    if NSApp.currentEvent?.clickCount ?? 1 >= 2 { QuickSearchController.shared.hide(); AppState.shared.openInOrca(item) }
                                 }
                                 .onDrag { NSItemProvider(object: item.url as NSURL) }
                         }

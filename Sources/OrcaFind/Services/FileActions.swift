@@ -6,6 +6,14 @@ enum FileActions {
         for item in items { NSWorkspace.shared.open(item.url) }
     }
 
+    /// "Open in Preview": the menu label for handing a file to the app macOS would use for it.
+    static func openElsewhereLabel(_ item: FileItem) -> String {
+        guard let app = NSWorkspace.shared.urlForApplication(toOpen: item.url),
+              app.standardizedFileURL != Bundle.main.bundleURL.standardizedFileURL else { return "Open in Default App" }
+        let name = FileManager.default.displayName(atPath: app.path)
+        return "Open in \(name.hasSuffix(".app") ? String(name.dropLast(4)) : name)"
+    }
+
     static func revealInFinder(_ items: [FileItem]) {
         guard !items.isEmpty else { return }
         NSWorkspace.shared.activateFileViewerSelecting(items.map(\.url))

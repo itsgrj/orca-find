@@ -43,6 +43,8 @@ struct LargePreview: View {
         .background(DS.surface)
         .onAppear { if ws == nil { ws = preset ?? EditWorkspaces.make(for: item) } }
         .onChange(of: item.id) { _, _ in ws = EditWorkspaces.make(for: item) }
+        .onChange(of: ws?.hasEdits ?? false, initial: true) { _, edited in state.previewHasEdits = edited }
+        .onDisappear { state.previewHasEdits = false; state.pendingPreview = nil }
         .background(shortcuts)
         .confirmationDialog("Replace the original with this copy?", isPresented: Binding(get: { confirmReplace != nil }, set: { if !$0 { confirmReplace = nil } }), presenting: confirmReplace) { s in
             Button("Replace \(s.original.name)", role: .destructive) { replace(s) }
@@ -80,6 +82,19 @@ struct LargePreview: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
+        // A file opened from the menu bar or Quick Search would replace edits that aren't saved yet.
+        .confirmationDialog("Discard your changes to \(item.name)?",
+                            isPresented: Binding(get: { state.pendingPreview != nil }, set: { if !$0 { state.pendingPreview = nil } }),
+                            presenting: state.pendingPreview) { next in
+            Button("Discard and open \(next.name)", role: .destructive) {
+                state.pendingPreview = nil
+                ws?.discard()
+                state.previewItem = next
+            }
+            Button("Keep editing", role: .cancel) {}
+        } message: { next in
+            Text("\(next.name) opens in their place. To keep your changes, choose Keep editing, then Save copy.")
+        }
     }
 
     private var info: String {

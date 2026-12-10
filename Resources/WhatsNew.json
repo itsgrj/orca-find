@@ -1,15 +1,25 @@
 {
-  "version": "1.2.3",
+  "version": "1.2.4",
   "notes": [
     {
-      "symbol": "text.alignleft",
-      "title": "Clearer wording everywhere",
-      "detail": "Labels, messages and hints now read as plain sentences, with a capital letter where one belongs. No more dots or dashes stitching words together."
+      "symbol": "macwindow",
+      "title": "Files open right in OrcaFind",
+      "detail": "Click a file in the menu bar list or Quick Search and it opens in OrcaFind's large preview, ready to view or edit. Right-click a file to open it in its usual app instead."
     },
     {
-      "symbol": "calendar",
-      "title": "Dates read properly",
-      "detail": "Captures show “Saved Mon 9 Nov at 9:51” and “9 saves, 20 Nov” instead of lowercase months."
+      "symbol": "square.and.pencil",
+      "title": "Unsaved edits are safe",
+      "detail": "If you're editing a file and open another one from the menu bar, OrcaFind asks before dropping your changes."
+    },
+    {
+      "symbol": "hand.point.up.left",
+      "title": "See when you're picking files",
+      "detail": "Hold ⌘ or ⇧ over the menu bar list and the pointer becomes a pointing hand while you pick. Let go and it turns back into a grab hand, ready to drag."
+    },
+    {
+      "symbol": "house",
+      "title": "Tidier Home greeting",
+      "detail": "The line at the top of Home now breaks in a sensible place, so a single word never sits alone on the last line."
     }
   ]
 }

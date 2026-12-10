@@ -222,6 +222,10 @@ final class AppState {
 
     var showInspector = false
     var previewItem: FileItem?
+    /// The large preview has edits that aren't saved yet (it keeps this up to date).
+    @ObservationIgnored var previewHasEdits = false
+    /// A file opened from the menu bar or Quick Search while the preview had unsaved edits: the preview asks first.
+    var pendingPreview: FileItem?
     var focusSearchToken = 0
     var scrollTarget: String?
     var gridColumns = 4
@@ -939,6 +943,27 @@ final class AppState {
     func unpin(_ path: String) {
         pinnedFolders.removeAll { $0 == path }
         if section == .folder(path) { navigate(.home) }
+    }
+
+    /// A file opened from the menu bar panel or Quick Search stays in OrcaFind, as a double-click in the window
+    /// would: folders open, songs play, apps launch, everything else gets the large preview.
+    func openInOrca(_ item: FileItem) {
+        if item.category == .apps { FileActions.open([item]); return }
+        let hadWindow = mainWindow != nil
+        openMainWindow()
+        if item.isFolder { navigate(.folder(item.path)); return }
+        if item.category == .music { player.play(item, in: [item]); return }
+        guard !hadWindow else {
+            if let open = previewItem, open.id != item.id, previewHasEdits { pendingPreview = item }
+            else { previewItem = item }
+            return
+        }
+        // A brand-new window: wait until it is on screen, so the preview sheet has somewhere to attach.
+        Task { @MainActor in
+            for _ in 0..<40 where self.mainWindow == nil { try? await Task.sleep(nanoseconds: 50_000_000) }
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            self.previewItem = item
+        }
     }
 
     /// ⌘↩ from Quick Search: show the file inside OrcaFind, in its folder, selected.

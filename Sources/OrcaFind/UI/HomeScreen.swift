@@ -23,8 +23,11 @@ struct HomeScreen: View {
             if !q {
                 VStack(spacing: 8) {
                     Text("What are you looking for?").font(DS.display).foregroundStyle(DS.text)
-                    Text("Type it or just say it. Orca reads file names, the text inside files and screenshots, where each download came from, and what you said about your captures.")
+                    // Two lines with the break placed by hand, no wider than the search card, so the
+                    // last line never ends up as one stray word ("captures.") at any window width.
+                    Text("Type it or just say it. Orca reads file names, the text inside files and screenshots,\nwhere each download came from, and what you said about your captures.")
                         .font(DS.body).foregroundStyle(DS.text2).multilineTextAlignment(.center)
+                        .frame(maxWidth: 760).padding(.horizontal, 32)
                 }
                 .padding(.top, 50)
                 .padding(.bottom, 22)

@@ -54,6 +54,8 @@ final class MenuUI {
     var tip: (id: String, at: CGPoint)?
     var anchor: String?
     var order: [String] = []
+    /// ⌘ or ⇧ is held: the rows show the pointing hand (still picking), not the grab hand (ready to drag).
+    var picking = false
 
     /// Multi-file drags need macOS 26; before that a click just opens the file.
     static var canPick: Bool { if #available(macOS 26.0, *) { return true } else { return false } }
@@ -157,13 +159,14 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         installMonitors()
     }
 
-    /// A click on a file: ⌘ picks or unpicks it, ⇧ picks everything from the last pick to here, a plain click opens it.
+    /// A click on a file: ⌘ picks or unpicks it, ⇧ picks everything from the last pick to here, a plain click
+    /// opens it inside OrcaFind.
     func click(_ item: FileItem) {
         let mods = NSEvent.modifierFlags
         if MenuUI.canPick && (mods.contains(.command) || mods.contains(.shift)) {
             MenuUI.shared.pick(item.id, range: mods.contains(.shift))
         } else {
-            close(); FileActions.open([item])
+            close(); AppState.shared.openInOrca(item)
         }
     }
 
@@ -368,11 +371,24 @@ final class MenuBarController: NSObject, NSWindowDelegate {
             let keep = MainActor.assumeIsolated { MenuBarController.shared.local(type: type, keyCode: code, window: window) }
             return keep ? e : nil
         }) { monitors.append(l) }
+        // ⌘/⇧ down or up: switch the row cursor between picking and dragging, without waiting for the mouse to move.
+        syncPicking(NSEvent.modifierFlags)
+        if let f = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged, handler: { e in
+            let flags = e.modifierFlags
+            MainActor.assumeIsolated { MenuBarController.shared.syncPicking(flags) }
+            return e
+        }) { monitors.append(f) }
+    }
+
+    private func syncPicking(_ flags: NSEvent.ModifierFlags) {
+        let on = MenuUI.canPick && !flags.intersection([.command, .shift]).isEmpty
+        if MenuUI.shared.picking != on { MenuUI.shared.picking = on }
     }
 
     private func removeMonitors() {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
+        MenuUI.shared.picking = false
     }
 
     /// Returns false to swallow the event.
@@ -386,9 +402,10 @@ final class MenuBarController: NSObject, NSWindowDelegate {
                 else if !search.query.isEmpty { search.query = "" } else { close() }
                 return false
             case 36, 76:                                         // return opens the picked files, else the top match
-                let picks = pickedItems
+                let picks = pickedItems                          // one file opens in OrcaFind, several in their own apps
+                if picks.count == 1 { close(); AppState.shared.openInOrca(picks[0]); return false }
                 if !picks.isEmpty { close(); FileActions.open(picks); return false }
-                if let first = MenuSearchType.narrow(search.results, to: MenuUI.shared.searchType).first, !search.query.isEmpty { close(); FileActions.open([first]); return false }
+                if let first = MenuSearchType.narrow(search.results, to: MenuUI.shared.searchType).first, !search.query.isEmpty { close(); AppState.shared.openInOrca(first); return false }
                 return true
             default: return true
             }
@@ -947,7 +964,10 @@ private struct MenuFileMenu: ViewModifier {
     }
 
     @ViewBuilder private var single: some View {
-            Button("Open") { MenuBarController.shared.close(); FileActions.open([item]) }
+            Button("Open") { MenuBarController.shared.close(); AppState.shared.openInOrca(item) }
+            if !item.isFolder && item.category != .apps {
+                Button(FileActions.openElsewhereLabel(item)) { MenuBarController.shared.close(); FileActions.open([item]) }
+            }
             Button("Quick Look") {
                 MenuBarController.shared.close()
                 NSApp.activate(ignoringOtherApps: true)
@@ -1072,7 +1092,7 @@ struct MenuDownloadRow: View {
                 showTip = false
             }
         }
-        .modifier(GrabCursor(pressed: pressed, hovering: hovering))
+        .modifier(GrabCursor(pressed: pressed, hovering: hovering, picking: ui.picking))
         .onDisappear { watchPresses(false); if ui.tip?.id == item.id { ui.tip = nil } }
         .onTapGesture { MenuBarController.shared.click(item) }
         .modifier(MenuDrag(item: item, picked: picked, namespace: dragSpace, onStart: { tipTask?.cancel(); showTip = false }) {
@@ -1117,7 +1137,7 @@ private struct MenuImageCell: View {
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .modifier(GrabCursor(pressed: false, hovering: hovering))
+        .modifier(GrabCursor(pressed: false, hovering: hovering, picking: ui.picking))
         .onTapGesture { MenuBarController.shared.click(item) }
         .modifier(MenuDrag(item: item, picked: ui.picked.contains(item.id), namespace: dragSpace, onStart: {}) {
             Thumb(item: item, size: 120, mode: .fill).frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 8))
@@ -1201,20 +1221,26 @@ struct MenuToastView: View {
 
 // MARK: - Small pieces
 
-/// Open hand over something you can drag, closed hand while it's held. `.pointerStyle` (macOS 15+) is kept
-/// applied by the system; setting NSCursor by hand gets reset to the arrow whenever the view changes.
+/// Open hand over something you can drag, closed hand while it's held, pointing hand while ⌘/⇧ is held to pick
+/// more files. `.pointerStyle` (macOS 15+) is kept applied by the system; setting NSCursor by hand gets reset to
+/// the arrow whenever the view changes, so it's only used to show a change straight away.
 struct GrabCursor: ViewModifier {
     let pressed: Bool
     let hovering: Bool
+    var picking = false
+    private var cursor: NSCursor { picking ? .pointingHand : pressed ? .closedHand : .openHand }
     func body(content: Content) -> some View {
         if #available(macOS 15, *) {
-            content.pointerStyle(pressed ? .grabActive : .grabIdle)
+            content.pointerStyle(picking ? .link : pressed ? .grabActive : .grabIdle)
+                // The system re-applies the style on the next mouse move; this shows it without one.
+                .onChange(of: picking) { _, _ in if hovering { cursor.set() } }
         } else {
             content
                 .onContinuousHover { phase in
-                    if case .active = phase { (pressed ? NSCursor.closedHand : NSCursor.openHand).set() } else { NSCursor.arrow.set() }
+                    if case .active = phase { cursor.set() } else { NSCursor.arrow.set() }
                 }
-                .onChange(of: pressed) { _, p in if hovering { (p ? NSCursor.closedHand : NSCursor.openHand).set() } }
+                .onChange(of: pressed) { _, _ in if hovering { cursor.set() } }
+                .onChange(of: picking) { _, _ in if hovering { cursor.set() } }
         }
     }
 }
