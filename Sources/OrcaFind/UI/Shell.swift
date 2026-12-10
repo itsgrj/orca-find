@@ -219,7 +219,7 @@ struct TrailingBar: View {
                 if state.smartFolders.isEmpty { Text("No smart folders yet") }
                 ForEach(state.smartFolders) { f in
                     let n = state.folderStats[f.id]?.newCount ?? 0
-                    Button(n > 0 ? "\(f.name)  ·  \(n) new" : f.name) { state.navigate(.smartFolder(f.id)) }
+                    Button(n > 0 ? "\(f.name) (\(n) new)" : f.name) { state.navigate(.smartFolder(f.id)) }
                 }
                 Divider()
                 Button("New Smart Folder…") { state.newFolderSheet() }
@@ -442,7 +442,7 @@ struct SelectionBar: View {
         let sel = state.selectedItems
         if sel.count > 1 {
             DarkPill {
-                Text("\(sel.count) selected · \(Fmt.size(sel.reduce(0) { $0 + $1.size }))").font(DS.body)
+                Text("\(sel.count) selected, \(Fmt.size(sel.reduce(0) { $0 + $1.size }))").font(DS.body)
                 Rectangle().fill(Color.white.opacity(0.2)).frame(width: 1, height: 18)
                 barButton("eye", "Quick Look") { state.toggleQuickLook() }
                 barButton("doc.on.doc", "Copy") { FileActions.copy(sel) }

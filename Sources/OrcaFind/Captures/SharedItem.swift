@@ -44,10 +44,10 @@ struct SharedItem: Sendable, Equatable {
     /// What Orca keeps, in everyday words.
     func detail(from app: String?) -> String {
         switch kind {
-        case .page: return "\(host ?? "Web page") · picture of the page and the link"
-        case .photo: return "From \(app ?? "Photos") · the photo itself"
-        case .file: return "From \(app ?? "Finder") · Orca remembers where it is"
-        case .text: return "From \(app ?? "another app") · the words you selected"
+        case .page: return "\(host ?? "Web page"). A picture of the page and the link."
+        case .photo: return "From \(app ?? "Photos"). The photo itself."
+        case .file: return "From \(app ?? "Finder"). Orca remembers where it is."
+        case .text: return "From \(app ?? "another app"). The words you selected."
         }
     }
 

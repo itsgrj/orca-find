@@ -215,7 +215,7 @@ struct QuickSearchView: View {
                                 .onDrag { NSItemProvider(object: item.url as NSURL) }
                         }
                         if shown.isEmpty && !model.query.isEmpty {
-                            Text("No files match — try saying it differently").font(DS.body).foregroundStyle(DS.text2).padding(30).frame(maxWidth: .infinity)
+                            Text("No files match. Try saying it differently.").font(DS.body).foregroundStyle(DS.text2).padding(30).frame(maxWidth: .infinity)
                         }
                     }
                     .padding(8)
@@ -271,8 +271,8 @@ private struct QuickRow: View {
                 .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(DS.body).lineLimit(1).truncationMode(.middle)
-                Text(reason.map { $0 + " · " + Fmt.relative(item.activityDate) }
-                     ?? [item.parentName, Fmt.size(item.size), Fmt.relative(item.activityDate)].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text(reason.map { Fmt.list([$0, Fmt.relative(item.activityDate)]) }
+                     ?? Fmt.list([item.parentName, Fmt.size(item.size), Fmt.relative(item.activityDate)]))
                     .font(DS.caption).opacity(0.75).lineLimit(1)
             }
             Spacer()

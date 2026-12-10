@@ -882,7 +882,7 @@ final class AppState {
         dupes.removeTrashed(paths)
         if case .folder = section { scheduleRefresh(immediate: true) }
         if result.count > 0 {
-            showToast("Moved \(Fmt.plural(result.count, "item")) to the Trash · \(Fmt.size(result.bytes))", undo: {
+            showToast("Moved \(Fmt.plural(result.count, "item")) to the Trash (\(Fmt.size(result.bytes)))", undo: {
                 let n = Trash.restore(result)
                 AppState.shared.showToast("Put back \(Fmt.plural(n, "item"))")
             }, seeRemoved: true)
@@ -975,7 +975,7 @@ final class AppState {
         smartFolders.append(f)
         scheduleStats()
         navigate(.smartFolder(f.id))
-        showToast("Made “\(f.name)” — it's in your Library and fills itself")
+        showToast("Made “\(f.name)”. It's in your Library and fills itself.")
     }
 
     func updateFolder(_ f: SmartFolder) {
@@ -1029,7 +1029,7 @@ final class AppState {
         guard let i = smartFolders.firstIndex(where: { $0.id == id }) else { return }
         let f = smartFolders.remove(at: i)
         if section == .smartFolder(id) { navigate(.library) }
-        showToast("Deleted “\(f.name)” · your files are untouched") {
+        showToast("Deleted “\(f.name)”. Your files are untouched.") {
             let s = AppState.shared
             s.smartFolders.insert(f, at: min(i, s.smartFolders.count))
             s.scheduleStats()
@@ -1038,7 +1038,7 @@ final class AppState {
 
     func hideBuiltin(_ b: BuiltinFolder) {
         hiddenBuiltins.insert(b.rawValue)
-        showToast("Hid “\(b.title)” · bring it back in Settings › Folders") { AppState.shared.hiddenBuiltins.remove(b.rawValue) }
+        showToast("Hid “\(b.title)”. Bring it back in Settings › Folders.") { AppState.shared.hiddenBuiltins.remove(b.rawValue) }
     }
 
     // MARK: - View

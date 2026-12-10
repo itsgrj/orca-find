@@ -144,7 +144,7 @@ final class TidyModel {
                 let used = MetadataReader.lastUsedDate(item.url)
                 let last = max(used ?? .distantPast, arrived)
                 guard last < ago(cfg.forgotten) else { return nil }
-                let note = used.map { "Last opened \(Fmt.relative($0))" } ?? "Downloaded \(Fmt.relative(arrived)) · never opened"
+                let note = used.map { "Last opened \(Fmt.relative($0))" } ?? "Downloaded \(Fmt.relative(arrived)), never opened"
                 return CleanupCandidate(item: item, note: note)
             }
             await publish(.forgottenDownloads, out[.forgottenDownloads] ?? [])
@@ -162,7 +162,7 @@ final class TidyModel {
                 let arrived = item.added ?? item.activityDate
                 guard arrived < ago(cfg.installers) else { return nil }
                 if let app = installedApp(for: item) { return CleanupCandidate(item: item, note: "\(app.capitalized) is installed ✓") }
-                return CleanupCandidate(item: item, note: "Not installed · added \(Fmt.relative(arrived))")
+                return CleanupCandidate(item: item, note: "Not installed, added \(Fmt.relative(arrived))")
             }
             await publish(.oldInstallers, out[.oldInstallers] ?? [])
 

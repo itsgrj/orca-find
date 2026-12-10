@@ -293,7 +293,7 @@ enum StressSnapshots {
         static let longTag = "competitor-pricing-q1-27" // 24 letters, the longest a tag may be
         static let tags = ["pricing", "design", "competitor-pricing-q1-27", "onboarding", "checkout", "copywriting", "conversion",
                            "free-trial", "typography", "annual-billing", "savings-badge", "landing-pages", "ab-tests", "growth"]
-        static let toast = "Moved 248 items to the Trash · 3.4 GB · including \(unbreakable).pdf"
+        static let toast = "Moved 248 items to the Trash (3.4 GB), including \(unbreakable).pdf"
         static let folderName = "Every invoice, receipt and statement from Acme Corporation and its subsidiaries since 2019"
         static let emptyFolderName = "Nothing matches this one"
         static let manyRules: [SmartRule] = [

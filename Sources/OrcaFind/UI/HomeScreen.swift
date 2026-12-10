@@ -23,7 +23,7 @@ struct HomeScreen: View {
             if !q {
                 VStack(spacing: 8) {
                     Text("What are you looking for?").font(DS.display).foregroundStyle(DS.text)
-                    Text("Type it or just say it. Orca reads file names, the text inside files and screenshots, where each download came from — and what you said about your captures.")
+                    Text("Type it or just say it. Orca reads file names, the text inside files and screenshots, where each download came from, and what you said about your captures.")
                         .font(DS.body).foregroundStyle(DS.text2).multilineTextAlignment(.center)
                 }
                 .padding(.top, 50)
@@ -161,7 +161,7 @@ struct SearchCard: View {
                         if !state.parsed.chips.isEmpty { PixelLabel("Understood as") }
                         ForEach(state.parsed.chips) { c in
                             Chip(label: c.label, symbol: chipSymbol(c.kind), style: .understood) { state.removeChip(c) }
-                                .help(c.kind == .looks ? "Click to change what Orca looks for" : c.isGuess ? "Guessed by Apple Intelligence from your sentence — click × if it's wrong" : "")
+                                .help(c.kind == .looks ? "Click to change what Orca looks for" : c.isGuess ? "Guessed by Apple Intelligence from your sentence. Click × if it's wrong." : "")
                                 .handCursor(c.kind == .looks)
                                 .onTapGesture { if c.kind == .looks { editingChip = c.id } }
                                 .popover(isPresented: Binding(get: { editingChip == c.id }, set: { if !$0 { editingChip = nil } }), arrowEdge: .bottom) {
@@ -176,7 +176,7 @@ struct SearchCard: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Button { st.showSaveFolder = true } label: { Label("Save as smart folder", systemImage: "folder.badge.plus") }
-                        .buttonStyle(.secondary).fixedSize().help("Keep this search as a folder in your Library — it fills itself (⌥⌘S)")
+                        .buttonStyle(.secondary).fixedSize().help("Keep this search as a folder in your Library. It fills itself (⌥⌘S).")
                         .popover(isPresented: $st.showSaveFolder, arrowEdge: .bottom) {
                             SaveFolderPopover { state.showSaveFolder = false }.environment(state)
                         }
@@ -290,7 +290,7 @@ struct HomeExtras: View {
                     }
                     HStack(spacing: 16) {
                         ForEach(FileCategory.library) { c in
-                            GlassFolder(title: c.title, meta: "\(Fmt.count(stats.counts[c] ?? 0)) · \(Fmt.size(stats.sizes[c] ?? 0))",
+                            GlassFolder(title: c.title, meta: "\(Fmt.plural(stats.counts[c] ?? 0, "file")), \(Fmt.size(stats.sizes[c] ?? 0))",
                                         palette: .of(c), style: .of(c), items: stats.recentBy[c] ?? [], width: w) {
                                 state.navigate(.category(c))
                             }
@@ -393,8 +393,8 @@ struct SearchResults: View {
                                      : items.isEmpty && state.parsed.isVisual ? WaysOutView.title(state.parsed)
                                      : "\(Fmt.plural(items.count, "result"))").font(DS.headingMD).foregroundStyle(DS.text)
                                 Text(state.parsed.isVisual
-                                     ? (items.isEmpty ? "looked at what's in \(Fmt.plural(VisualStore.shared.count, "picture")) on this Mac" : "matched by what's in the picture · looked at on this Mac")
-                                     : "matched by name, text inside\(pictureHits(items) ? ", what's in the picture" : "") and where it came from · \(Fmt.size(state.visibleSize))").font(DS.bodySM).foregroundStyle(DS.text2)
+                                     ? (items.isEmpty ? "Looked at what's in \(Fmt.plural(VisualStore.shared.count, "picture")) on this Mac" : "Matched by what's in the picture, looked at on this Mac")
+                                     : Fmt.sentences(["Matched by name, text inside\(pictureHits(items) ? ", what's in the picture" : "") and where it came from", "\(Fmt.size(state.visibleSize)) in all"])).font(DS.bodySM).foregroundStyle(DS.text2)
                             }
                             Spacer()
                             SortMenu()
@@ -403,7 +403,7 @@ struct SearchResults: View {
                             WaysOutView(width: geo.size.width)
                         } else if items.isEmpty && !state.isRefreshing {
                             EmptyState(symbol: "magnifyingglass", tag: "No results", title: "Nothing matches “\(state.searchText)”",
-                                       message: "Try removing a chip, or say it differently — for example “zips from last year”.",
+                                       message: "Try removing a chip, or say it differently, for example “zips from last year”.",
                                        actions: AnyView(HStack {
                                            if let last = state.parsed.chips.last {
                                                Button("Remove \(last.quoted)") { state.removeChip(last) }.buttonStyle(.secondary)
@@ -416,7 +416,7 @@ struct SearchResults: View {
                                 .transition(.opacity)
                         }
                         } else {
-                            Text("No files match — only what you saved.").font(DS.bodySM).foregroundStyle(DS.text2)
+                            Text("No files match. Only the captures above do.").font(DS.bodySM).foregroundStyle(DS.text2)
                         }
                     }
                     .padding(.top, 16).padding(.bottom, 30)

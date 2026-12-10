@@ -41,7 +41,7 @@ struct UpdatePill: View {
 
     private var label: String {
         switch up.phase {
-        case .downloading(let p): return "Updating · \(Int(p * 100))%"
+        case .downloading(let p): return "Updating \(Int(p * 100))%"
         case .installing: return "Restarting…"
         default: return "Update"
         }
@@ -163,7 +163,7 @@ struct UpdateCornerChip: View {
             switch up.phase {
             case .downloading(let p):
                 ProgressRing(progress: p, track: DS.borderStrong, fill: updateBlue).frame(width: 12, height: 12)
-                label("Getting OrcaFind \(up.version) · \(Int(p * 100))%", DS.text2)
+                label("Getting OrcaFind \(up.version), \(Int(p * 100))%", DS.text2)
             case .installing:
                 dot
                 label("Restarting… back in about 10 sec", DS.text2)
@@ -210,7 +210,7 @@ struct UpdateFooterChip: View {
                 switch up.phase {
                 case .downloading(let p):
                     ProgressRing(progress: p, track: DS.borderStrong, fill: updateBlue).frame(width: 10, height: 10)
-                    Text("Getting \(up.version) · \(Int(p * 100))%").foregroundStyle(MenuLook.text2).lineLimit(1)
+                    Text("Getting \(up.version), \(Int(p * 100))%").foregroundStyle(MenuLook.text2).lineLimit(1)
                 case .installing:
                     Text("Restarting…").foregroundStyle(DS.Tone.info.fg).lineLimit(1)
                 default:
@@ -387,7 +387,7 @@ struct UpdatesSettings: View {
     }
     private var footer: String {
         var s = "OrcaFind \(up.currentVersion)"
-        if let d = up.lastChecked { s += " · last checked \(Fmt.relative(d))" }
+        if let d = up.lastChecked { s += ". Last checked \(Fmt.relative(d))." }
         return s
     }
 }

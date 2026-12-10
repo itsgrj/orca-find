@@ -56,7 +56,7 @@ struct VoiceNotesSettings: View {
                     } else if !model.isReady && !model.isBusy && !SpeechModel.hasRoom {
                         Text("Needs \(SpeechModel.downloadLabel) free. This Mac has \(Self.mb(SpeechModel.freeBytes)) free.")
                     } else {
-                        Text(model.isReady ? "Uses \(SpeechModel.downloadLabel) on this Mac" : "One-time download · \(SpeechModel.downloadLabel)")
+                        Text(model.isReady ? "Uses \(SpeechModel.downloadLabel) on this Mac" : "One-time download of \(SpeechModel.downloadLabel)")
                     }
                 }
                 .font(DS.caption).foregroundStyle(DS.text2)

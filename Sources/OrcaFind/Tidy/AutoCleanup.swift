@@ -50,7 +50,7 @@ final class AutoCleanup {
             if !targets.isEmpty {
                 let r = Trash.move(targets, automatic: true, reason: "Old installer")
                 if r.count > 0 {
-                    prefs.log("Moved \(Fmt.plural(r.count, "old installer")) to the Trash (\(Fmt.size(r.bytes))).")
+                    prefs.log("Moved \(Fmt.plural(r.count, "old installer")) to the Trash (\(Fmt.size(r.bytes)))")
                 }
             }
         }
@@ -86,7 +86,7 @@ final class AutoCleanup {
             }
             RemovalLog.shared.recordFiled(filed)
             if moved > 0 {
-                prefs.log("Filed \(Fmt.plural(moved, "screenshot")) into monthly folders.")
+                prefs.log("Filed \(Fmt.plural(moved, "screenshot")) into monthly folders")
             }
         }
     }

@@ -48,7 +48,7 @@ enum SpotlightIndex {
             for c in captures.prefix(2000) {
                 let a = CSSearchableItemAttributeSet(contentType: .image)
                 a.title = c.title.isEmpty ? "Capture" : c.title
-                a.contentDescription = [c.note, c.sourceApp.map { "From \($0)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                a.contentDescription = Fmt.sentences([c.note, c.sourceApp.map { "From \($0)" }])
                 a.textContent = [c.note, c.ocr, c.windowTitle ?? ""].joined(separator: "\n")
                 a.keywords = (c.tags ?? []) + [c.collection].compactMap { $0 } + ["capture", "OrcaFind"]
                 a.contentCreationDate = c.created

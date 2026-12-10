@@ -146,8 +146,8 @@ final class PictureWorkspace: EditWorkspace {
         guard hasEdits else { return nil }
         let (fmt, _) = outputFormat()
         let name = CopySaver.destination(near: item.url, suffix: suffix(), ext: fmt.ext).lastPathComponent
-        let what = labels.isEmpty ? (exportTouched ? "Save a copy" : "") : labels.joined(separator: " · ").capitalizedFirst
-        return "\(what) · will save as \(name)"
+        let what = labels.isEmpty ? (exportTouched ? "Save a copy" : "") : Fmt.list(labels).capitalizedFirst
+        return what.isEmpty ? "Will save as \(name)" : "\(what). Will save as \(name)"
     }
 
     // MARK: Picking tools
@@ -158,7 +158,7 @@ final class PictureWorkspace: EditWorkspace {
         case .enhance:
             commitPending()
             apply("enhanced") { ImageEngine.autoEnhance($0) }
-            EditToastCenter.shared.show("Enhanced · ⌘Z to undo")
+            EditToastCenter.shared.show("Enhanced. ⌘Z to undo.")
             return
         case .rotate:
             commitPending(); apply("rotated") { ImageEngine.rotateLeft($0) }; return
@@ -330,7 +330,7 @@ final class PictureWorkspace: EditWorkspace {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setData(png, forType: .png)
-        EditToastCenter.shared.show(sticker ? "Sticker copied · paste it into Messages, Keynote or Figma" : "Subject copied · paste it anywhere")
+        EditToastCenter.shared.show(sticker ? "Sticker copied. Paste it into Messages, Keynote or Figma." : "Subject copied. Paste it anywhere.")
     }
 
     // MARK: Adjust
@@ -613,5 +613,11 @@ final class PictureWorkspace: EditWorkspace {
 }
 
 extension String {
-    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+    /// Capital first letter, except for names written with a small first letter (iCloud, macOS, iPhone).
+    var capitalizedFirst: String {
+        let chars = Array(self)
+        if chars.count > 1, chars[0].isLowercase, chars[1].isUppercase { return self }
+        if hasPrefix("macOS") { return self }
+        return prefix(1).uppercased() + dropFirst()
+    }
 }

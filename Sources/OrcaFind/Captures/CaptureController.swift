@@ -38,7 +38,7 @@ final class CaptureLibrary {
         CaptureThumbs.cache.removeAllObjects()
         reload()
         if let kept {
-            AppState.shared.showToast("Capture deleted · kept 30 days", undo: {
+            AppState.shared.showToast("Capture deleted. Kept for 30 days.", undo: {
                 _ = try? RemovalLog.shared.putBack(kept)
             }, seeRemoved: true)
         }
@@ -49,7 +49,7 @@ final class CaptureLibrary {
         let kept = RemovalLog.shared.removeClip(of: c)
         var c = c; c.clipSeconds = nil; update(c)
         if let kept {
-            AppState.shared.showToast("Clip deleted · kept 30 days", undo: {
+            AppState.shared.showToast("Clip deleted. Kept for 30 days.", undo: {
                 _ = try? RemovalLog.shared.putBack(kept)
             }, seeRemoved: true)
         }
@@ -129,7 +129,7 @@ final class CaptureSession {
         guard let first = pastedLinks.last ?? itemURL ?? pageURL, let u = URL(string: first) else { return nil }
         var short = (u.host ?? "").replacingOccurrences(of: "www.", with: "") + u.path
         if short.count > 28 { short = String(short.prefix(26)) + "…" }
-        if pastedLinks.isEmpty, itemURL == nil, let t = videoSeconds { short += " · \(SourceLinks.clock(t))" }
+        if pastedLinks.isEmpty, itemURL == nil, let t = videoSeconds { short += " at \(SourceLinks.clock(t))" }
         return short
     }
 
@@ -511,7 +511,7 @@ final class CaptureController {
                     c.reminderID = id
                     guard CaptureController.store(c) else { return }
                 } else {
-                    AppState.shared.showToast("Saved, but Reminders access is off — turn it on in System Settings › Privacy & Security › Reminders")
+                    AppState.shared.showToast("Saved, but Reminders access is off. Turn it on in System Settings › Privacy & Security › Reminders.")
                 }
             }
         }
@@ -648,7 +648,7 @@ final class CaptureController {
                     c.reminderID = rid
                     CaptureController.store(c)
                 } else {
-                    AppState.shared.showToast("Saved, but Reminders access is off — turn it on in System Settings › Privacy & Security › Reminders")
+                    AppState.shared.showToast("Saved, but Reminders access is off. Turn it on in System Settings › Privacy & Security › Reminders.")
                 }
             }
         }
@@ -693,7 +693,7 @@ final class CaptureController {
             c.noteTyped = false
             NoteTranscriber.apply(full, source, to: &c, reminders: false)
             CaptureLibrary.shared.update(c)
-            AppState.shared.showToast("Updated what you said · \(wordCount(full)) words")
+            AppState.shared.showToast("Updated what you said (\(wordCount(full)) words)")
         }
     }
 
@@ -937,7 +937,7 @@ struct CaptureStripView: View {
                         .frame(width: session.keepsClip ? 76 : 130, height: 16)
                 case .typing:
                     Image(systemName: "mic.slash").font(.system(size: 10)).foregroundStyle(DS.onDark2)
-                    Text(session.message ?? "Mic off · typing").font(DS.caption).foregroundStyle(DS.onDark).lineLimit(1)
+                    Text(session.message ?? "Mic off, typing").font(DS.caption).foregroundStyle(DS.onDark).lineLimit(1)
                 case .saving:
                     ProgressView().controlSize(.mini)
                     Text("Saving…").font(DS.caption).foregroundStyle(DS.onDark)
@@ -946,7 +946,7 @@ struct CaptureStripView: View {
                 if session.keepsClip && session.mode != .typing {
                     HStack(spacing: 5) {
                         Image(systemName: "film").font(.system(size: 9))
-                        Text(session.clipChoice == true ? "Keeping video" : "Moving · keeping video").font(DS.caption).lineLimit(1)
+                        Text(session.clipChoice == true ? "Keeping video" : "Moving, keeping video").font(DS.caption).lineLimit(1)
                     }
                     .foregroundStyle(DS.onDark)
                     .padding(.horizontal, 8).padding(.vertical, 3)
@@ -1128,7 +1128,7 @@ struct SavedCardView: View {
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.15)))
                 }
-                Text(c.map { $0.note.isEmpty ? "No note — Orca kept the link and the text it read" : "“\($0.note)”" } ?? "")
+                Text(c.map { $0.note.isEmpty ? "No note. Orca kept the link and the text it read." : "“\($0.note)”" } ?? "")
                     .font(DS.bodySM).foregroundStyle(DS.onDark).lineLimit(2)
                 HStack(spacing: 6) {
                     if let s = c?.clipSeconds, s > 0 { tag("play.fill", CaptureStripView.clock(s)) }

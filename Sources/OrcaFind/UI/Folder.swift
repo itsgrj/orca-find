@@ -303,7 +303,7 @@ struct GlassFileCard: View {
         else if let s = item.source { parts.append(s.name) }
         else if let cam = item.camera { parts.append(cam) }
         else { parts.append(Fmt.relative(item.activityDate)) }
-        return parts.joined(separator: " · ")
+        return Fmt.list(parts)
     }
 
     var body: some View {

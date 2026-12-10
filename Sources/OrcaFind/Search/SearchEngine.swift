@@ -165,7 +165,7 @@ enum SearchEngine {
                 guard let seen = VisualStore.shared.get(item.path) else { continue }
                 for l in q.looks {
                     if let best = (broader[l.word] ?? []).map({ ($0, seen.label($0)) }).max(by: { $0.1 < $1.1 }), best.1 >= 0.12 {
-                        out.closeReasons[item.id] = "✦ Partly like \(VisualAnalyzer.phrase(l.word.replacingOccurrences(of: " ", with: "_"))) · \(VisualAnalyzer.display(best.0)) \(Int((best.1 * 100).rounded()))%"
+                        out.closeReasons[item.id] = "✦ Partly like \(VisualAnalyzer.phrase(l.word.replacingOccurrences(of: " ", with: "_"))) (\(VisualAnalyzer.display(best.0)), \(Int((best.1 * 100).rounded()))%)"
                         break
                     }
                 }
@@ -180,7 +180,7 @@ enum SearchEngine {
         guard q.isVisual || q.scene != nil else { return nil }
         let clip = clipMatches(q)
         // The whole description is the most specific thing we can say.
-        if let s = q.scene, let m = clip.scene[item.path] { return "✦ Looks like \(s) · \(m.strength.words)" }
+        if let s = q.scene, let m = clip.scene[item.path] { return "✦ Looks like \(s), \(m.strength.words)" }
         guard let seen = VisualStore.shared.get(item.path) ?? (clip.isEmpty ? nil : VisualInfo()) else { return nil }
         if let c = q.coverColours.first {
             let share = seen.colour(c)
@@ -194,12 +194,12 @@ enum SearchEngine {
             if let best = ranked.max(by: { $0.1 != $1.1 ? $0.1 < $1.1 : $0.2 > $1.2 }), best.1 >= 0.12 {
                 // Say it in the person's words for guesses ("a beach"), in the label's words otherwise.
                 let what = l.isGuess ? VisualAnalyzer.phrase(l.word.replacingOccurrences(of: " ", with: "_")) : VisualAnalyzer.phrase(best.0)
-                return "✦ Looks like \(what) · \(Int((best.1 * 100).rounded()))%"
+                return "✦ Looks like \(what) (\(Int((best.1 * 100).rounded()))%)"
             }
         }
         for (i, l) in q.looks.enumerated() {
             if let m = clip.looks[i][item.path] {
-                return "✦ Looks like \(VisualAnalyzer.phrase(l.word.replacingOccurrences(of: " ", with: "_"))) · \(m.strength.words)"
+                return "✦ Looks like \(VisualAnalyzer.phrase(l.word.replacingOccurrences(of: " ", with: "_"))), \(m.strength.words)"
             }
         }
         return nil
@@ -298,5 +298,20 @@ enum Fmt {
 
     static func plural(_ n: Int, _ word: String, _ plural: String? = nil) -> String {
         "\(count(n)) \(n == 1 ? word : (plural ?? word + "s"))"
+    }
+
+    // House style for joining pieces of UI text: no middle dots, no lowercase starts.
+    /// Plain facts in a row: "2.4 MB, Downloads, 2 hr ago". Empty pieces are dropped.
+    static func list(_ parts: [String?]) -> String {
+        parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+    /// Separate thoughts, each its own sentence with a capital: "Applies to every screen. Dark mode uses Deep sea."
+    static func sentences(_ parts: [String?]) -> String {
+        parts.compactMap { $0?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            .map { s in
+                let t = s.capitalizedFirst
+                return ".!?…".contains(t.last ?? " ") ? t : t + "."
+            }
+            .joined(separator: " ")
     }
 }

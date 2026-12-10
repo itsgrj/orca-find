@@ -83,7 +83,7 @@ struct LargePreview: View {
     }
 
     private var info: String {
-        [Fmt.size(item.size), Fmt.date(item.activityDate), item.dimensionsText].compactMap { $0 }.joined(separator: " · ")
+        Fmt.list([Fmt.size(item.size), Fmt.date(item.activityDate), item.dimensionsText])
     }
 
     private var shortcuts: some View {
@@ -258,7 +258,7 @@ struct EditSidebar: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     Circle().fill(DS.focus).frame(width: 6, height: 6)
-                    Text("also in the bar").font(DS.caption).foregroundStyle(DS.text2)
+                    Text("Also in the bar").font(DS.caption).foregroundStyle(DS.text2)
                 }
                 if let f = ws.footer() { f }
             }
@@ -293,7 +293,7 @@ private struct ToolTile: View {
         .buttonStyle(.plainHand).handCursor(ok)
         .disabled(!ok)
         .onHover { hover = $0 }
-        .help(ok ? "\(tool.title) — \(tool.hint)" : "\(tool.title) — coming later")
+        .help(ok ? Fmt.sentences([tool.title, tool.hint]) : "\(tool.title) is coming later.")
     }
 }
 

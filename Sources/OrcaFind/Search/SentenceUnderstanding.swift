@@ -36,7 +36,7 @@ enum SentenceUnderstanding {
         switch status {
         case .available: return "Available on this Mac"
         case .turnedOff: return "Turned off in System Settings"
-        case .notReady: return "Downloading — ready soon"
+        case .notReady: return "Downloading, ready soon"
         case .unsupported: return "Not available on this Mac"
         }
     }

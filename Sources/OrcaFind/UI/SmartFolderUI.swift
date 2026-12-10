@@ -12,7 +12,7 @@ struct SmartFolderTile: View {
         let st = state.folderStats[folder.id]
         let kind = st?.kind ?? .documents
         let s = width / 200
-        GlassFolder(title: folder.name, meta: st.map { "\(Fmt.plural($0.count, "file")) · \(Fmt.size($0.size))" } ?? "Counting…",
+        GlassFolder(title: folder.name, meta: st.map { "\(Fmt.plural($0.count, "file")), \(Fmt.size($0.size))" } ?? "Counting…",
                     palette: .of(kind), style: .of(kind), items: st?.preview ?? [], width: width) {
             state.navigate(.smartFolder(folder.id))
         }
@@ -22,7 +22,7 @@ struct SmartFolderTile: View {
             }
         }
         .contextMenu { SmartFolderMenu(folder: folder) }
-        .help(folder.rules.map { $0.summary(sources: state.homeStats.sources) }.joined(separator: folder.matchAll ? " · " : " or "))
+        .help(folder.rules.map { $0.summary(sources: state.homeStats.sources) }.joined(separator: folder.matchAll ? " and " : " or "))
     }
 }
 
@@ -91,7 +91,7 @@ struct SaveFolderPopover: View {
 
             PixelLabel("Keeps itself filled with")
             if rules.isEmpty {
-                Text("Nothing to keep yet — type a search first.").font(DS.bodySM).foregroundStyle(DS.text2)
+                Text("Nothing to keep yet. Type a search first.").font(DS.bodySM).foregroundStyle(DS.text2)
             } else {
                 FlowLayout(spacing: 6) {
                     ForEach(rules) { r in Chip(label: r.summary(sources: state.homeStats.sources), symbol: r.field.symbol, style: .understood) }
@@ -198,11 +198,11 @@ struct SmartFolderSheet: View {
                     .textFieldStyle(.plain).font(DS.body).focused($focus, equals: .name)
             }
 
-            PixelLabel("Describe it — or add rules below").padding(.top, 6)
+            PixelLabel("Describe it, or add rules below").padding(.top, 6)
             describeField
 
             HStack(spacing: 8) {
-                PixelLabel("Rules · files must match")
+                PixelLabel("Rules: files must match")
                 Menu {
                     Button("all of them") { draft.folder.matchAll = true }
                     Button("any of them") { draft.folder.matchAll = false }
@@ -232,7 +232,7 @@ struct SmartFolderSheet: View {
                         .foregroundStyle(DS.text)
                     }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().handCursor()
-                    Text("kind, name, text inside, looks like, colour, came from, date, size, folder")
+                    Text("Kind, name, text inside, looks like, colour, came from, date, size, folder")
                         .font(DS.caption).foregroundStyle(DS.text3).lineLimit(1)
                     Spacer(minLength: 0)
                 }
@@ -265,7 +265,7 @@ struct SmartFolderSheet: View {
                 HStack(spacing: 8) {
                     if reading {
                         ProgressView().controlSize(.small)
-                        Text("reading…").font(DS.caption).foregroundStyle(DS.Tone.magic.fg)
+                        Text("Reading…").font(DS.caption).foregroundStyle(DS.Tone.magic.fg)
                     } else if !hasText, let note {
                         Text(note).font(DS.caption).foregroundStyle(DS.Tone.magic.fg)
                     }
@@ -324,7 +324,7 @@ struct SmartFolderSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.border))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name).font(DS.bodySM).foregroundStyle(DS.text).lineLimit(1).truncationMode(.middle)
-                        Text("\(item.rootName.isEmpty ? item.parentName : item.rootName) · \(Fmt.relative(item.activityDate))")
+                        Text("\(item.rootName.isEmpty ? item.parentName : item.rootName), \(Fmt.relative(item.activityDate))")
                             .font(DS.caption).foregroundStyle(DS.text2).lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -372,7 +372,7 @@ struct SmartFolderSheet: View {
                 reading = false
             }
             let rules = SmartFolder.rules(from: q)
-            guard !rules.isEmpty else { note = "couldn't read that — try adding rules"; return }
+            guard !rules.isEmpty else { note = "Couldn't read that. Try adding rules."; return }
             draft.folder.rules = rules
             if draft.folder.name.trimmingCharacters(in: .whitespaces).isEmpty { draft.folder.name = SmartFolder.suggestedName(for: text) }
             draft.description = ""
@@ -489,7 +489,7 @@ extension SmartFolder {
     static func newLabels(_ items: [FileItem], since: Date?) -> [String: String] {
         guard let since else { return [:] }
         var out: [String: String] = [:]
-        for i in items.prefix(300) where arrival(i) > since { out[i.id] = "New · \(Fmt.relative(arrival(i)))" }
+        for i in items.prefix(300) where arrival(i) > since { out[i.id] = "New, \(Fmt.relative(arrival(i)))" }
         return out
     }
 }

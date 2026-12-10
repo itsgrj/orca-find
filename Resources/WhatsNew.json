@@ -1,20 +1,15 @@
 {
-  "version": "1.2.2",
+  "version": "1.2.3",
   "notes": [
     {
-      "symbol": "line.3.horizontal.decrease.circle",
-      "title": "Narrow menu bar results by kind",
-      "detail": "Under the best matches in the menu bar, pick PDFs, Images or another kind of file to see only those. Show all keeps your choice."
+      "symbol": "text.alignleft",
+      "title": "Clearer wording everywhere",
+      "detail": "Labels, messages and hints now read as plain sentences, with a capital letter where one belongs. No more dots or dashes stitching words together."
     },
     {
-      "symbol": "square.on.square",
-      "title": "Drag several files out at once",
-      "detail": "In the menu bar list, ⌘-click to pick files one by one or ⇧-click to pick a run of them, then drag them all out together."
-    },
-    {
-      "symbol": "square.grid.2x2",
-      "title": "Card size, explained",
-      "detail": "It now sits under Look in Settings, says what it changes, and works the same in every place."
+      "symbol": "calendar",
+      "title": "Dates read properly",
+      "detail": "Captures show “Saved Mon 9 Nov at 9:51” and “9 saves, 20 Nov” instead of lowercase months."
     }
   ]
 }

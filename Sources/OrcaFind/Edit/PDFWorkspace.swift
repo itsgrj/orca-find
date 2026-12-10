@@ -211,8 +211,8 @@ final class PDFWorkspace: EditWorkspace {
     var status: String? {
         guard hasEdits else { return nil }
         let name = CopySaver.destination(near: item.url, suffix: suffix(), ext: "pdf").lastPathComponent
-        let what = summaries.map(\.text).joined(separator: " · ").capitalizedFirst
-        return "\(what) · will save as \(name)"
+        let what = Fmt.list(summaries.map(\.text)).capitalizedFirst
+        return what.isEmpty ? "Will save as \(name)" : "\(what). Will save as \(name)"
     }
 
     // MARK: Pages on screen
@@ -465,7 +465,7 @@ final class PDFWorkspace: EditWorkspace {
         selected = []
         current = min(indices.min() ?? 0, doc.pageCount - 1)
         touched()
-        EditToastCenter.shared.show("\(Fmt.plural(indices.count, "page")) deleted · ⌘Z to undo")
+        EditToastCenter.shared.show("\(Fmt.plural(indices.count, "page")) deleted. ⌘Z to undo.")
     }
 
     /// Puts the pages in `newOrder` (each page once).
@@ -587,7 +587,7 @@ final class PDFWorkspace: EditWorkspace {
             push(.crop, crops.count)
             for (i, r) in crops { doc.page(at: i)?.setBounds(r, for: .cropBox) }
             touched()
-            EditToastCenter.shared.show("Margins trimmed on \(Fmt.plural(crops.count, "page")) · ⌘Z to undo")
+            EditToastCenter.shared.show("Margins trimmed on \(Fmt.plural(crops.count, "page")). ⌘Z to undo.")
         }
     }
 
@@ -639,7 +639,7 @@ final class PDFWorkspace: EditWorkspace {
     func copyAllText() {
         guard hasText else { EditToastCenter.shared.show("No text in this PDF. It may be a scan."); return }
         FileActions.copyText(fullText)
-        EditToastCenter.shared.show("Copied all the text · \(Fmt.plural(pages.count, "page"))")
+        EditToastCenter.shared.show("Copied all the text (\(Fmt.plural(pages.count, "page")))")
     }
 
     func copySelectedText() {
@@ -717,7 +717,7 @@ final class PDFWorkspace: EditWorkspace {
         push(.highlight, found.count)
         for s in found { PDFEngine.highlight(s, color: marker.color) }
         touched()
-        EditToastCenter.shared.show("\(Fmt.plural(found.count, "match", "matches")) highlighted · ⌘Z to undo")
+        EditToastCenter.shared.show("\(Fmt.plural(found.count, "match", "matches")) highlighted. ⌘Z to undo.")
     }
 
     // MARK: Highlight
@@ -821,7 +821,7 @@ final class PDFWorkspace: EditWorkspace {
         page.addAnnotation(a)
         touched()
         view?.annotationsChanged(on: page)
-        EditToastCenter.shared.show("Signature placed · ⌘Z to undo")
+        EditToastCenter.shared.show("Signature placed. ⌘Z to undo.")
     }
 
     // MARK: Forms
@@ -898,7 +898,7 @@ final class PDFWorkspace: EditWorkspace {
             push(.gray); grayscale = false
         } else {
             push(.gray); grayscale = true
-            EditToastCenter.shared.show("The copy will be black & white · ⌘Z to undo")
+            EditToastCenter.shared.show("The copy will be black & white. ⌘Z to undo.")
         }
         applyGrayPreview()
     }

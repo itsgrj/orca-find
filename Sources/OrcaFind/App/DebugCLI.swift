@@ -208,10 +208,10 @@ enum DebugCLI {
             check("parse junk", SourceLinks.parseClock("Seek slider"), nil)
             var c = Capture(id: "x", created: Date())
             c.pageURL = "https://www.pinterest.com/"; c.itemURL = "https://www.pinterest.com/pin/9/"; c.pastedLinks = ["https://docs.example.com"]
-            check("labels", c.linkItems.map(\.label), ["the pin you grabbed", "page you were on", "you pasted while talking"])
+            check("labels", c.linkItems.map(\.label), ["The pin you grabbed", "The page you were on", "You pasted this while talking"])
             c = Capture(id: "y", created: Date())
             c.pageURL = "https://www.youtube.com/watch?v=abc"; c.videoSeconds = 872
-            check("moment label", c.linkItems.map(\.label), ["page it came from · at 14:32"])
+            check("moment label", c.linkItems.map(\.label), ["The page it came from, at 14:32"])
             check("open link", c.links.first, "https://www.youtube.com/watch?v=abc&t=872s")
             print(ok ? "ALL PASS" : "SOME FAILED")
             exit(ok ? 0 : 1)

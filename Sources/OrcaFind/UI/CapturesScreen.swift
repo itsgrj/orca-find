@@ -120,8 +120,8 @@ struct CapturesScreen: View {
         if let f = state.capturesFolder {
             let all = items(in: f)
             var s = Fmt.plural(all.count, "save")
-            if let t = state.capturesTag { s = "\(Fmt.plural(shown.count, "save")) tagged #\(t) · \(all.count) in \(f.title)" }
-            else if let last = all.first { s += " · last added \(Capture.shortDate(last.created).lowercased())" }
+            if let t = state.capturesTag { s = "\(Fmt.plural(shown.count, "save")) tagged #\(t), \(all.count) in \(f.title)" }
+            else if let last = all.first { s += ", last added \(Capture.shortDateInline(last.created))" }
             return s
         }
         if state.capturesTag != nil {
@@ -131,7 +131,7 @@ struct CapturesScreen: View {
         var parts = ["\(library.items.count) saved", Fmt.plural(library.collections.count, "collection")]
         let r = library.upcomingReminders
         if r > 0 { parts.append("\(r) reminder\(r == 1 ? "" : "s") coming up") }
-        return parts.joined(separator: " · ")
+        return Fmt.list(parts)
     }
 
     private func goHome() {
@@ -172,7 +172,7 @@ struct CapturesScreen: View {
                         ForEach(library.tags.prefix(14), id: \.name) { t in
                             chip("#\(t.name)  \(t.count)", selected: false) { state.capturesTag = t.name }
                         }
-                        hint(library.tags.isEmpty ? "Say “tag it design” while capturing — tags work across collections"
+                        hint(library.tags.isEmpty ? "Say “tag it design” while capturing. Tags work across collections."
                                                   : "Tags come from what you say and what Orca sees")
                     }
                 }
@@ -223,7 +223,7 @@ struct CapturesScreen: View {
 
     private func folderTile(_ f: CaptureFolder, palette: KindPalette?) -> some View {
         let list = items(in: f)
-        let when = list.first.map { " · " + Capture.shortDate($0.created).lowercased() } ?? ""
+        let when = list.first.map { ", " + Capture.shortDateInline($0.created) } ?? ""
         return CaptureFolderTile(title: f.title, meta: Fmt.plural(list.count, "save") + when,
                                  ids: list.prefix(3).map(\.id), fixedPalette: palette) {
             state.capturesTag = nil
@@ -258,12 +258,12 @@ struct CapturesScreen: View {
             Image(systemName: "viewfinder").font(.system(size: 34, weight: .light)).foregroundStyle(DS.text3)
             if query.isEmpty && library.items.isEmpty {
                 Text("Save anything on your screen").font(DS.headingMD).foregroundStyle(DS.text)
-                Text("Press \(state.prefs.captureHotKey.display) in any app, drag over a post, a product, a slide — then just say why.\nStop talking and it’s saved, with the link and the text in the picture. If it’s moving, Orca keeps a clip.")
+                Text("Press \(state.prefs.captureHotKey.display) in any app, drag over a post, a product, a slide, then just say why.\nStop talking and it’s saved, with the link and the text in the picture. If it’s moving, Orca keeps a clip.")
                     .font(DS.body).foregroundStyle(DS.text2).multilineTextAlignment(.center)
                 Button("Try it now") { CaptureController.shared.start() }.buttonStyle(.primary)
             } else {
                 Text("Nothing here").font(DS.headingMD).foregroundStyle(DS.text)
-                Text("Try other words — Orca searches what you said, the page, the text in the picture and tags like #design.").font(DS.body).foregroundStyle(DS.text2)
+                Text("Try other words. Orca searches what you said, the page, the text in the picture and tags like #design.").font(DS.body).foregroundStyle(DS.text2)
             }
         }
         .frame(maxWidth: .infinity).padding(.vertical, 80)
@@ -463,10 +463,10 @@ struct CaptureCard: View {
     }
 
     private var meta: String {
-        var parts = [capture.sourceLabel, Capture.shortDate(capture.created)]
+        var parts = [capture.sourceLabel, Capture.shortDateInline(capture.created)]
         if showCollection, let c = capture.collection { parts.append(c) }
         if let r = capture.reminderDate, r > Date() { parts.append("reminder \(Capture.reminderShort(r))") }
-        return parts.joined(separator: " · ")
+        return Fmt.list(parts)
     }
 
     static func symbol(_ c: Capture) -> String {
@@ -523,14 +523,14 @@ enum CaptureActions {
         // No clip file: chat apps take the first file on the clipboard over the picture, and the card would be lost.
         NSPasteboard.general.writeObjects([item])
         MainActor.assumeIsolated {
-            AppState.shared.showToast(hasPicture ? "Copied the picture with what you said — paste it into a chat, an email or a doc"
-                                                   : "Copied with details — paste it anywhere")
+            AppState.shared.showToast(hasPicture ? "Copied the picture with what you said. Paste it into a chat, an email or a doc."
+                                                   : "Copied with details. Paste it anywhere.")
         }
     }
 
     /// Every capture in a collection, as text (for "write the newsletter from these").
     static func copyCollectionText(_ name: String, _ list: [Capture]) {
-        let text = "# \(name) — \(list.count) saved captures\n\n" + list.map(\.asText).joined(separator: "\n\n---\n\n")
+        let text = "# \(name) (\(list.count) saved captures)\n\n" + list.map(\.asText).joined(separator: "\n\n---\n\n")
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         MainActor.assumeIsolated { AppState.shared.showToast("Copied \(Fmt.plural(list.count, "capture")) from \(name)") }
@@ -616,7 +616,7 @@ struct CaptureDetailScreen: View {
                 }
             }
             .buttonStyle(.secondary).fixedSize()
-            .help("Copies the picture with what you said, the links and tags written underneath — paste it into a chat, an email or a doc")
+            .help("Copies the picture with what you said, and the links and tags written underneath. Paste it into a chat, an email or a doc.")
             Menu {
                 Button("Copy Picture Only") { CaptureActions.copyImage(c) }
                 Button("Copy Details Only") { CaptureActions.copyText(c) }
@@ -650,7 +650,7 @@ struct CaptureDetailScreen: View {
                     .onExitCommand { renamingFor = nil }
                     .onChange(of: titleFocused) { _, focused in if !focused && renamingFor == c.id { saveTitle(c) } }
                 HStack {
-                    Text("Return to save · Esc to cancel").font(DS.caption).foregroundStyle(DS.text3)
+                    Text("Return to save, Esc to cancel").font(DS.caption).foregroundStyle(DS.text3)
                     Spacer()
                     // The one action you're in the middle of, so it stays blue.
                     Button { saveTitle(c) } label: { GhostLabel("Save", symbol: "checkmark").foregroundStyle(DS.link) }
@@ -703,7 +703,7 @@ struct CaptureDetailScreen: View {
                     .onTapGesture(count: 2) { NSWorkspace.shared.open(c.imageURL) }
             }
             HStack(spacing: 6) {
-                if let s = c.clipSeconds, s > 0 { Badge("Clip · \(CaptureStripView.clock(s))") }
+                if let s = c.clipSeconds, s > 0 { Badge("Clip \(CaptureStripView.clock(s))") }
                 Badge("\(c.width) × \(c.height)")
                 if let app = c.sourceApp { Badge(app) }
                 Text("Saved \(Self.savedDate(c.created))").font(DS.caption).foregroundStyle(DS.text2)
@@ -818,7 +818,7 @@ struct CaptureDetailScreen: View {
                     }
                     Text(Self.reminderDate(due)).font(DS.bodySM).foregroundStyle(DS.text)
                     if let p = c.reminderPhrase {
-                        Text("from “\(p)”").font(DS.caption).foregroundStyle(DS.Tone.magic.fg).fixedSize(horizontal: false, vertical: true)
+                        Text("You said “\(p)”").font(DS.caption).foregroundStyle(DS.Tone.magic.fg).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -900,7 +900,7 @@ struct CaptureDetailScreen: View {
                     state.navigate(.captures)
                 }
                 if let p = c.collectionPhrase {
-                    Text("from “\(p)”").font(DS.caption).foregroundStyle(DS.Tone.magic.fg).fixedSize(horizontal: false, vertical: true)
+                    Text("You said “\(p)”").font(DS.caption).foregroundStyle(DS.Tone.magic.fg).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 Text("Not in a collection").font(DS.bodySM).foregroundStyle(DS.text3)
@@ -998,7 +998,7 @@ struct CaptureDetailScreen: View {
     }
 
     static func savedDate(_ d: Date) -> String {
-        let f = DateFormatter(); f.dateFormat = "EEE d MMM · H:mm"; return f.string(from: d)
+        let f = DateFormatter(); f.dateFormat = "EEE d MMM 'at' H:mm"; return f.string(from: d)
     }
     static func reminderDate(_ d: Date) -> String {
         let f = DateFormatter(); f.dateFormat = "EEE d MMM, H:mm"; return f.string(from: d)
@@ -1117,14 +1117,14 @@ struct CapturesSettings: View {
                     }
                 }
             }
-            Text("Press the shortcut in any app, drag over anything, then talk. Stop talking for 2 seconds and it’s saved. Tab types instead, ⌘V attaches a link, Esc throws it away. Say “for the newsletter” to file it, “tag it design” to tag it, or “remind me Thursday” to add it to Apple Reminders. If something in the box is moving, Orca keeps a clip of up to 30 seconds — V while talking switches between clip and picture. From a browser, Orca keeps the page link by itself; with Accessibility allowed it also keeps the exact pin or post you grabbed from a feed, and the moment a YouTube video was at.")
+            Text("Press the shortcut in any app, drag over anything, then talk. Stop talking for 2 seconds and it’s saved. Tab types instead, ⌘V attaches a link, Esc throws it away. Say “for the newsletter” to file it, “tag it design” to tag it, or “remind me Thursday” to add it to Apple Reminders. If something in the box is moving, Orca keeps a clip of up to 30 seconds. Press V while talking to switch between clip and picture. From a browser, Orca keeps the page link by itself; with Accessibility allowed it also keeps the exact pin or post you grabbed from a feed, and the moment a YouTube video was at.")
                 .font(DS.caption).foregroundStyle(DS.text2).fixedSize(horizontal: false, vertical: true)
 
             VoiceNotesSettings()
 
             group("Use your captures in Claude") {
                 line("Claude Desktop") {
-                    if desktopLinked { Badge("Connected · restart Claude to load it", tone: .success) }
+                    if desktopLinked { Badge("Connected. Restart Claude to load it.", tone: .success) }
                     else {
                         Button("Add Orca to Claude") {
                             message = MCPServer.addToClaudeDesktop()
@@ -1139,7 +1139,7 @@ struct CapturesSettings: View {
                         Button("Copy command") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(MCPServer.claudeCodeCommand, forType: .string)
-                            state.showToast("Copied — paste it in Terminal")
+                            state.showToast("Copied. Paste it in Terminal.")
                         }.buttonStyle(.secondary)
                     }
                     Text(MCPServer.claudeCodeCommand).font(.system(size: 11, design: .monospaced)).foregroundStyle(DS.text2)
@@ -1148,7 +1148,7 @@ struct CapturesSettings: View {
                 .padding(.horizontal, 14).padding(.vertical, 10)
             }
             if let message { Text(message).font(DS.caption).foregroundStyle(DS.critical) }
-            Text("Claude can then search what you saved and read why you saved it — e.g. “draft Friday’s newsletter from what I saved for it this week”. It reads from your Mac only; nothing is uploaded until Claude uses it in a chat.")
+            Text("Claude can then search what you saved and read why you saved it, for example “draft Friday’s newsletter from what I saved for it this week”. It reads from your Mac only; nothing is uploaded until Claude uses it in a chat.")
                 .font(DS.caption).foregroundStyle(DS.text2).fixedSize(horizontal: false, vertical: true)
 
             group("Storage") {
@@ -1198,7 +1198,7 @@ struct NewCollectionPopover: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(DS.surface))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(DS.focus, lineWidth: 1.5))
             if let match {
-                Text("“\(match)” already exists — this adds it there.").font(DS.caption).foregroundStyle(DS.text2)
+                Text("“\(match)” already exists. This adds it there.").font(DS.caption).foregroundStyle(DS.text2)
             }
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "sparkle").font(.system(size: 10)).padding(.top, 2)
@@ -1336,7 +1336,7 @@ struct ClipKeyFrames: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text("What Claude sees · \(max(frames.count, 4)) key frames").font(DS.bodySM).foregroundStyle(DS.text)
+                Text("Claude sees these \(max(frames.count, 4)) key frames").font(DS.bodySM).foregroundStyle(DS.text)
                 Spacer()
             }
             HStack(spacing: 8) {

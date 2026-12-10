@@ -320,13 +320,13 @@ struct DropShelfView: View {
         if let open {
             let n = open.filter(selected.contains).count
             switch n {
-            case 0: return "Click to select  ·  drag to take one"
-            case 1: return "1 selected  ·  drag it out"
-            default: return "\(n) selected  ·  drag any of them to take all \(n)"
+            case 0: return "Click to select, or drag to take one"
+            case 1: return "1 selected. Drag it out."
+            default: return "\(n) selected. Drag any of them to take all \(n)."
             }
         }
-        if !openedByDrag, stacks.contains(where: { $0.count > 1 }) { return "Drag a stack to take all of it  ·  click to open" }
-        return "Drop on a folder to move it there  ·  hold ⌥ to copy"
+        if !openedByDrag, stacks.contains(where: { $0.count > 1 }) { return "Drag a stack to take all of it, or click to open" }
+        return "Drop on a folder to move it there. Hold ⌥ to copy."
     }
 
     /// "20 pictures", "3 videos", "12 files"
@@ -372,7 +372,7 @@ struct DropShelfView: View {
                         .buttonStyle(.plainHand).foregroundStyle(Color.accentColor).handCursor()
                 } else {
                     Image(systemName: "tray")
-                    Text(total == 0 ? "Holding" : "Holding · \(total)")
+                    Text(total == 0 ? "Holding" : "Holding \(total)")
                     Spacer()
                     if total > 0 {
                         Button { DropShelfController.shared.releaseAll() } label: { Image(systemName: "xmark.circle.fill") }
@@ -479,7 +479,7 @@ private struct HeldStack: View {
             }
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(hovering ? 0.14 : 0)))
             .overlay(FileDragSource(urls: { paths.map { URL(fileURLWithPath: $0) } }, onClick: { _ in open() },
-                                    onHover: { hovering = $0 }, tip: "Drag to take all \(paths.count)  ·  click to see them",
+                                    onHover: { hovering = $0 }, tip: "Drag to take all \(paths.count), or click to see them",
                                     menu: fileMenu(paths)))
             Text(DropShelfView.title(paths)).font(DS.caption).foregroundStyle(.secondary).lineLimit(1).frame(width: 62)
         }

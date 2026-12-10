@@ -89,7 +89,7 @@ struct SettingsView: View {
                 Picker("", selection: $p.appearance) { ForEach(AppearanceMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).frame(width: 220).labelsHidden()
             }
             VStack(alignment: .leading, spacing: 10) {
-                HStack { Text("Background").font(DS.body).foregroundStyle(DS.text); Spacer(); Text("Applies to every screen · dark mode uses Deep sea").font(DS.caption).foregroundStyle(DS.text2) }
+                HStack { Text("Background").font(DS.body).foregroundStyle(DS.text); Spacer(); Text("Applies to every screen. Dark mode uses Deep sea.").font(DS.caption).foregroundStyle(DS.text2) }
                 HStack(spacing: 10) {
                     ForEach(BackgroundStyle.allCases) { b in
                         Button { p.background = b } label: {
@@ -190,7 +190,7 @@ struct SettingsView: View {
             Button("Add Folder…") { addFolder() }.buttonStyle(.secondary)
             Button("Rescan Now") { state.index.rescan() }.buttonStyle(.secondary)
             Spacer()
-            Text("\(Fmt.count(state.homeStats.totalCount)) files · cache \(Fmt.size(Database.shared.fileSize))").font(DS.caption).foregroundStyle(DS.text2)
+            Text("\(Fmt.count(state.homeStats.totalCount)) files, cache \(Fmt.size(Database.shared.fileSize))").font(DS.caption).foregroundStyle(DS.text2)
         }
         group("Smart folders") {
             ForEach(BuiltinFolder.allCases) { b in
@@ -213,7 +213,7 @@ struct SettingsView: View {
                     .onChange(of: p.smartPictures) { _, on in if on { state.index.rescan() } }
             }
             if p.smartPictures && state.index.visualTotal > 0 && state.index.visualDone < state.index.visualTotal {
-                line("Looking at photos · \(Fmt.count(state.index.visualDone)) of \(Fmt.count(state.index.visualTotal))") {
+                line("Looking at photos, \(Fmt.count(state.index.visualDone)) of \(Fmt.count(state.index.visualTotal))") {
                     ProgressView(value: Double(state.index.visualDone), total: Double(max(1, state.index.visualTotal))).frame(width: 160).tint(DS.brand)
                 }
             }
@@ -248,7 +248,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var cleanup: some View {
         @Bindable var p = state.prefs
-        group("Automatic clean up — off until you turn them on") {
+        group("Automatic clean up, off until you turn them on") {
             line("Move installers to the Trash after \(p.autoInstallerDays) days") { Toggle("", isOn: $p.autoTrashInstallers).toggleStyle(.switch).labelsHidden() }
             line("File screenshots into a folder per month", last: true) { Toggle("", isOn: $p.autoSortScreenshots).toggleStyle(.switch).labelsHidden() }
         }

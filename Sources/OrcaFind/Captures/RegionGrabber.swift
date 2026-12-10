@@ -369,8 +369,8 @@ private final class GrabView: NSView {
         let a2: [NSAttributedString.Key: Any] = [.font: f2, .foregroundColor: NSColor(hex: 0x9A9A9A)]
         let t1 = grabber?.findsPictures == true ? "Click a picture, or drag over anything" : "Drag over anything"
         // Without Accessibility Orca can't see pictures on pages; say so instead of silently not lighting up.
-        let t2 = PageInspector.isAllowed ? "you’ll talk right after · esc to cancel"
-                                         : "to click pictures, allow OrcaFind in Settings › Accessibility · esc to cancel"
+        let t2 = PageInspector.isAllowed ? "You’ll talk right after. Esc to cancel."
+                                         : "To click pictures, allow OrcaFind in Settings › Accessibility. Esc to cancel."
         let w = max((t1 as NSString).size(withAttributes: a1).width, (t2 as NSString).size(withAttributes: a2).width) + 24
         let box = NSRect(x: min(p.x, bounds.maxX - w - 8), y: max(8, p.y), width: w, height: 48)
         NSColor(hex: 0x1A1A1A).withAlphaComponent(0.92).setFill()

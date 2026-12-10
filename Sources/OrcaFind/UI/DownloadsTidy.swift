@@ -33,7 +33,7 @@ struct DownloadsScreen: View {
                             ForEach(sources) { s in
                                 let items = stats.sourceItems[s.id] ?? []
                                 let kind = items.first?.category ?? .documents
-                                GlassFolder(title: s.source.name, meta: "\(Fmt.count(s.count)) · \(Fmt.size(s.size))",
+                                GlassFolder(title: s.source.name, meta: "\(Fmt.plural(s.count, "file")), \(Fmt.size(s.size))",
                                             palette: s.source.isWebsite ? .of(.documents) : .brand(s.source.color), style: .of(kind),
                                             items: items, width: w) { state.navigate(selectedKey == s.id ? .downloadedFrom(nil) : .downloadedFrom(s.id)) }
                                     .opacity(selectedKey == nil || selectedKey == s.id ? 1 : 0.45)
@@ -177,7 +177,7 @@ struct SortPlanSheet: View {
                                 Image(systemName: "folder.fill").foregroundStyle(DS.text2)
                                 Text("Downloads › \(g.folder)").font(DS.body).foregroundStyle(DS.text)
                                 Spacer()
-                                Text("\(Fmt.plural(g.files.count, "file")) · \(Fmt.size(g.size))").font(DS.bodySM).foregroundStyle(DS.text2)
+                                Text("\(Fmt.plural(g.files.count, "file")), \(Fmt.size(g.size))").font(DS.bodySM).foregroundStyle(DS.text2)
                                 Image(systemName: open.contains(g.id) ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(DS.text3)
                             }
                             .padding(.horizontal, 14).padding(.vertical, 10).contentShape(Rectangle())
@@ -500,12 +500,12 @@ struct TidyScreen: View {
         return HStack(spacing: 24) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Automatic clean up").font(DS.body).foregroundStyle(DS.text)
-                Text("Off until you turn them on · runs hourly").font(DS.caption).foregroundStyle(DS.text2)
+                Text("Off until you turn them on. Runs every hour.").font(DS.caption).foregroundStyle(DS.text2)
             }
             Toggle(isOn: $p.autoTrashInstallers) { Text("Move installers to the Trash after \(p.autoInstallerDays) days").font(DS.bodySM) }.toggleStyle(.switch).controlSize(.small)
             Toggle(isOn: $p.autoSortScreenshots) { Text("File screenshots into a folder per month").font(DS.bodySM) }.toggleStyle(.switch).controlSize(.small)
             Spacer()
-            if let last = p.autoLog.first { Text("\(last.message) · \(Fmt.relative(last.date))").font(DS.caption).foregroundStyle(DS.text2).lineLimit(1) }
+            if let last = p.autoLog.first { Text("\(last.message.hasSuffix(".") ? String(last.message.dropLast()) : last.message), \(Fmt.relative(last.date))").font(DS.caption).foregroundStyle(DS.text2).lineLimit(1) }
         }
         .padding(16).card(14)
     }
@@ -524,7 +524,7 @@ struct ReviewScreen: View {
         VStack(alignment: .leading, spacing: 16) {
             ScreenHeader(title: kind.title, subtitle: kind.detail, back: ("Tidy", { state.navigate(.cleanUp) })) {
                 Button("Trash selected (\(selected.count))") { state.trash(selected, reason: kind.removalReason, includeFolders: true); checked = [] }.buttonStyle(.secondary).disabled(selected.isEmpty)
-                Button("Trash all · \(Fmt.size(candidates.reduce(0) { $0 + $1.item.size }))") { confirmAll = true }.buttonStyle(.critical).disabled(candidates.isEmpty)
+                Button("Trash all (\(Fmt.size(candidates.reduce(0) { $0 + $1.item.size })))") { confirmAll = true }.buttonStyle(.critical).disabled(candidates.isEmpty)
             }
             if candidates.isEmpty {
                 EmptyState(symbol: "sparkles", tag: "All clean", tone: .success, title: "Nothing to tidy here", message: "We'll check again tomorrow.").frame(maxWidth: .infinity)
@@ -612,7 +612,7 @@ struct DuplicatesScreen: View {
         let groups = m.groups.filter { filter == nil || $0.kind == filter }
         VStack(alignment: .leading, spacing: 14) {
             ScreenHeader(title: "Duplicates",
-                         subtitle: m.isScanning ? m.phase : "\(Fmt.plural(m.groups.count, "group")) · \(Fmt.size(m.totalReclaimable)) can be freed · iCloud-only files skipped",
+                         subtitle: m.isScanning ? m.phase : Fmt.sentences(["\(Fmt.plural(m.groups.count, "group")), \(Fmt.size(m.totalReclaimable)) can be freed", "iCloud-only files skipped"]),
                          back: ("Tidy", { state.navigate(.cleanUp) })) {
                 HStack(spacing: 2) {
                     seg("All \(m.groups.count)", filter == nil) { filter = nil }
@@ -664,7 +664,7 @@ struct DuplicatesScreen: View {
                     }.frame(width: 16, height: 16)
                 }.buttonStyle(.plainHand)
                 Badge(label.0, tone: label.1)
-                Text("\(Fmt.plural(g.items.count, "copy", "copies")) · frees \(Fmt.size(g.reclaimable))").font(DS.body).foregroundStyle(DS.text)
+                Text("\(Fmt.plural(g.items.count, "copy", "copies")), frees \(Fmt.size(g.reclaimable))").font(DS.body).foregroundStyle(DS.text)
                 Spacer()
                 Text("Click a file to keep it instead").font(DS.caption).foregroundStyle(DS.text2)
             }
@@ -683,7 +683,7 @@ struct DuplicatesScreen: View {
                                     .padding(8)
                             }
                             Text(item.name).font(DS.bodySM).foregroundStyle(DS.text).lineLimit(1).truncationMode(.middle)
-                            Text("\(item.parentName) · \(Fmt.size(item.size))\(item.dimensionsText.map { " · " + $0 } ?? "")").font(DS.caption).foregroundStyle(DS.text2).lineLimit(1)
+                            Text(Fmt.list([item.parentName, Fmt.size(item.size), item.dimensionsText])).font(DS.caption).foregroundStyle(DS.text2).lineLimit(1)
                         }
                         .frame(width: 176)
                         .opacity(g.included ? 1 : 0.5)
@@ -698,7 +698,7 @@ struct DuplicatesScreen: View {
 }
 
 extension CleanupKind {
-    /// One of them, for Recently removed: "Old installer · you moved it to the Trash".
+    /// One of them, for Recently removed: "Old installer, you moved it to the Trash".
     var removalReason: String {
         switch self {
         case .bigOldVideos: return "Big old video"

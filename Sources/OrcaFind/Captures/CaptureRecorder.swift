@@ -42,8 +42,8 @@ final class CaptureRecorder {
         case speechDenied, micDenied, unavailable(String)
         var errorDescription: String? {
             switch self {
-            case .speechDenied: return "Speech recognition is off for Orca — type instead"
-            case .micDenied: return "Microphone is off for Orca — type instead"
+            case .speechDenied: return "Speech recognition is off for Orca. Type instead."
+            case .micDenied: return "Microphone is off for Orca. Type instead."
             case .unavailable(let s): return s
             }
         }
@@ -56,7 +56,7 @@ final class CaptureRecorder {
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw StartError.micDenied }
         let prefs = Preferences.shared
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: prefs.voiceLocale)) ?? SFSpeechRecognizer(),
-              recognizer.isAvailable else { throw StartError.unavailable("Speech isn’t available right now — type instead") }
+              recognizer.isAvailable else { throw StartError.unavailable("Speech isn’t available right now. Type instead.") }
 
         self.recognizer = recognizer
 
@@ -65,7 +65,7 @@ final class CaptureRecorder {
         Self.setVoiceCleanup(Preferences.shared.cleanUpNoise, on: input)
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else {
-            throw StartError.unavailable("No microphone found — type instead")
+            throw StartError.unavailable("No microphone found. Type instead.")
         }
         writer.open(url: audioURL, format: format)
         input.removeTap(onBus: 0)
@@ -74,7 +74,7 @@ final class CaptureRecorder {
         do { try engine.start() } catch {
             input.removeTap(onBus: 0)
             writer.close()
-            throw StartError.unavailable("Microphone is busy — type instead")
+            throw StartError.unavailable("Microphone is busy. Type instead.")
         }
 
         isRecording = true

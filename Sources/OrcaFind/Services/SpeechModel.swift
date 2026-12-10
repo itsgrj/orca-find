@@ -160,7 +160,7 @@ final class SpeechModel {
         }
     }
 
-    /// "176 of 460 MB · about 1 min left"
+    /// "176 of 460 MB, about 1 min left"
     var progressText: String {
         switch state {
         case .downloading(let f):
@@ -168,7 +168,7 @@ final class SpeechModel {
             var s = "\(done) of \(Self.downloadLabel)"
             if rate > 0 {
                 let left = (1 - f) * Double(Self.downloadBytes) / rate
-                s += left < 60 ? " · less than a minute left" : " · about \(Int((left / 60).rounded(.up))) min left"
+                s += left < 60 ? ", less than a minute left" : ", about \(Int((left / 60).rounded(.up))) min left"
             }
             return s
         case .preparing: return "Getting it ready on this Mac…"

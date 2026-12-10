@@ -229,7 +229,7 @@ struct TrimLabels<WS: TrimmableMedia>: View {
         HStack {
             Text(MediaEngine.clock(ws.trimStart))
             Spacer()
-            Text("\(MediaEngine.clock(ws.trimEnd)) · \(MediaEngine.span(ws.trimEnd - ws.trimStart)) kept")
+            Text("\(MediaEngine.clock(ws.trimEnd)) (\(MediaEngine.span(ws.trimEnd - ws.trimStart)) kept)")
         }
         .font(DS.caption).foregroundStyle(DS.text2).monospacedDigit()
         .padding(.horizontal, 13)
@@ -326,7 +326,7 @@ struct AudioStage: View {
                         .help(ws.playing ? "Pause (Space)" : "Play the kept part (Space)")
                         VStack(alignment: .leading, spacing: 3) {
                             Text(ws.item.name).font(DS.body).foregroundStyle(DS.text).lineLimit(1)
-                            Text("\(info.formatLine) · \(Fmt.size(info.fileSize))").font(DS.caption).foregroundStyle(DS.text2).lineLimit(1)
+                            Text(Fmt.list([info.formatLine, Fmt.size(info.fileSize)])).font(DS.caption).foregroundStyle(DS.text2).lineLimit(1)
                         }
                         Spacer()
                         AudioClock(ws: ws)
@@ -428,7 +428,7 @@ struct VideoOptions: View {
             OptRow("Size", "\(Int(info.orientedSize.width)) × \(Int(info.orientedSize.height))")
             OptRow("Length", MediaEngine.clock(info.duration))
             OptRow("File", Fmt.size(info.fileSize))
-            if !info.codec.isEmpty { OptRow("Format", "\(info.codec) · \(ws.item.ext.uppercased())") }
+            if !info.codec.isEmpty { OptRow("Format", "\(info.codec), \(ws.item.ext.uppercased())") }
             OptRow("Sound", info.hasAudio ? "Yes" : "None")
             if info.hasLocation { OptRow("Location", "Saved in the file") }
             OptHint("Pick a tool here, or use the bar for the usual four.")
@@ -475,7 +475,7 @@ struct VideoOptions: View {
         VStack(alignment: .leading, spacing: 4) {
             Divider()
             Text("About \(Fmt.size(bytes))").font(DS.headingSM).foregroundStyle(DS.text)
-            OptCaption("was \(Fmt.size(was)) · Save copy in the top bar")
+            OptCaption("Was \(Fmt.size(was)). Save copy is in the top bar.")
         }
     }
 
@@ -517,7 +517,7 @@ struct VideoOptions: View {
         VStack(alignment: .leading, spacing: 8) {
             OptTitle("Compress")
             ForEach(VideoCompress.allCases, id: \.self) { c in
-                OptRadioRow(title: c.rawValue, detail: "\(c.detail) · about \(Fmt.size(ws.estimate(compress: c)))", selected: ws.edits.compress == c) { ws.setCompress(c) }
+                OptRadioRow(title: c.rawValue, detail: "\(c.detail), about \(Fmt.size(ws.estimate(compress: c)))", selected: ws.edits.compress == c) { ws.setCompress(c) }
             }
             OptHint(ws.estimatedBytes >= info.fileSize ? "This video is already small. The copy won’t be much smaller." : compressHint)
             sizeEstimate(ws.estimatedBytes, was: info.fileSize)
@@ -611,7 +611,7 @@ struct AudioOptions: View {
         VStack(alignment: .leading, spacing: 4) {
             Divider()
             Text("About \(Fmt.size(ws.estimatedBytes))").font(DS.headingSM).foregroundStyle(DS.text)
-            OptCaption("was \(Fmt.size(info.fileSize)) · Save copy in the top bar")
+            OptCaption("Was \(Fmt.size(info.fileSize)). Save copy is in the top bar.")
         }
     }
 
@@ -643,7 +643,7 @@ struct AudioOptions: View {
         VStack(alignment: .leading, spacing: 8) {
             OptTitle("Compress")
             ForEach([(64, "Voice and podcasts"), (96, "Good for most things"), (128, "Music")], id: \.0) { k, label in
-                OptRadioRow(title: "\(k) kbps · \(label)", detail: "about \(Fmt.size(ws.estimate(.m4a(kbps: k))))", selected: ws.edits.out == .m4a(kbps: k)) {
+                OptRadioRow(title: "\(label), \(k) kbps", detail: "About \(Fmt.size(ws.estimate(.m4a(kbps: k))))", selected: ws.edits.out == .m4a(kbps: k)) {
                     ws.setOut(.m4a(kbps: k))
                 }
             }

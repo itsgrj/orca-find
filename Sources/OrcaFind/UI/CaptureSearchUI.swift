@@ -108,7 +108,7 @@ struct BestCaptureCard: View {
                         Button(c.pageURL != nil ? "Open on \(c.sourceLabel)" : "Open link") { NSWorkspace.shared.open(url) }.buttonStyle(.secondary)
                     }
                     Button("Copy with details") { CaptureActions.copyForAI(c) }.buttonStyle(.secondary)
-                        .help("Copies the picture with what you said, the links and tags written underneath — paste it into a chat, an email or a doc")
+                        .help("Copies the picture with what you said, and the links and tags written underneath. Paste it into a chat, an email or a doc.")
                 }
                 .padding(.top, 2)
             }
@@ -128,7 +128,7 @@ struct BestCaptureCard: View {
         if let col = capture.collection { parts.append("in \(col)") }
         if capture.links.count > 0 { parts.append(Fmt.plural(capture.links.count, "link")) }
         if let s = capture.clipSeconds, s > 0 { parts.append("clip \(CaptureStripView.clock(s))") }
-        return parts.joined(separator: " · ")
+        return Fmt.list(parts)
     }
 
     private func whyText(_ w: CaptureSearch.Why) -> Text {

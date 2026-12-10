@@ -96,7 +96,7 @@ struct PrivateAIOnboarding: View {
             }
             .background(RoundedRectangle(cornerRadius: 12).fill(DS.surface2))
             HStack {
-                Text(total > 0 ? "One-time download · \(Fmt.size(total)) · free" : "Nothing to download").font(DS.bodySM).foregroundStyle(DS.text)
+                Text(total > 0 ? "One-time download of \(Fmt.size(total)). Free." : "Nothing to download").font(DS.bodySM).foregroundStyle(DS.text)
                 Spacer()
                 Text("Works offline after that").font(DS.caption).foregroundStyle(DS.text2)
             }
@@ -132,7 +132,7 @@ private struct BeforeAfter: View {
             panel(label: "WITHOUT", magic: false) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("0 files").font(DS.stat).foregroundStyle(DS.text2)
-                    Text("none are named “holiday”").font(DS.caption).foregroundStyle(DS.text2)
+                    Text("None are named “holiday”").font(DS.caption).foregroundStyle(DS.text2)
                 }
             }
             panel(label: "WITH ORCA’S PRIVATE AI", magic: true) {
@@ -144,7 +144,7 @@ private struct BeforeAfter: View {
                     }
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Your seaside photos").font(DS.bodySM).foregroundStyle(DS.Tone.magic.fg)
-                        Text("found by what’s in them").font(DS.caption).foregroundStyle(DS.Tone.magic.fg)
+                        Text("Found by what’s in them").font(DS.caption).foregroundStyle(DS.Tone.magic.fg)
                     }
                 }
             }
@@ -173,7 +173,7 @@ private struct BeforeAfter: View {
     }
 }
 
-// MARK: - Top bar: "Adding AI · 62%"
+// MARK: - Top bar: "Adding AI 62%"
 
 struct PrivateAIPill: View {
     var ai = PrivateAI.shared
@@ -187,7 +187,7 @@ struct PrivateAIPill: View {
                         Circle().trim(from: 0, to: max(0.03, ai.overallProgress)).stroke(unlockPurple, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
                     }
                     .frame(width: 13, height: 13)
-                    Text("Adding AI · \(Int(ai.overallProgress * 100))%").font(DS.caption).foregroundStyle(DS.onDark)
+                    Text("Adding AI \(Int(ai.overallProgress * 100))%").font(DS.caption).foregroundStyle(DS.onDark)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(Capsule().fill(DS.topbarField))
@@ -267,7 +267,7 @@ struct PrivateAISettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
-                PixelLabel("Private AI · runs on this Mac, never in the cloud")
+                PixelLabel("Private AI runs on this Mac, never in the cloud")
                 VStack(spacing: 0) {
                     ForEach(Array(ai.available.enumerated()), id: \.element) { i, s in
                         HStack(spacing: 12) {
@@ -323,7 +323,7 @@ struct PrivateAISettings: View {
         switch ai.state(s) {
         case .unlocked:
             HStack(spacing: 8) {
-                Badge("Added · \(s.sizeLabel)", tone: .success)
+                Badge("Added (\(s.sizeLabel))", tone: .success)
                 Button("Remove") { ai.remove(s) }.buttonStyle(.plainP)
             }
         case .unlocking, .preparing:
@@ -337,7 +337,7 @@ struct PrivateAISettings: View {
                 Button("Try again") { ai.unlock([s]) }.buttonStyle(.primary)
             }
         case .locked:
-            Button("Add · \(s.sizeLabel)") { ai.unlock([s]) }.buttonStyle(.primary)
+            Button("Add (\(s.sizeLabel))") { ai.unlock([s]) }.buttonStyle(.primary)
         }
     }
 }

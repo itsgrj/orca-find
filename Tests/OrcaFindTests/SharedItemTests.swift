@@ -16,7 +16,7 @@ struct SharedItemTests {
         #expect(item.kind == .page)
         #expect(item.host == "x.com")
         #expect(item.headline == "Priya Shah on X")
-        #expect(item.detail(from: "Safari") == "x.com · picture of the page and the link")
+        #expect(item.detail(from: "Safari") == "x.com. A picture of the page and the link.")
     }
 
     @Test func pageWithoutTitleUsesTheSite() throws {
@@ -27,7 +27,7 @@ struct SharedItemTests {
     @Test func fileIsRememberedByWhereItIs() throws {
         let item = try #require(SharedItem(link: link(["kind": "file", "path": "/Users/me/Documents/Q3 pricing deck.pdf"])))
         #expect(item.headline == "Q3 pricing deck.pdf")
-        #expect(item.detail(from: "Finder") == "From Finder · Orca remembers where it is")
+        #expect(item.detail(from: "Finder") == "From Finder. Orca remembers where it is.")
     }
 
     @Test func selectedText() throws {

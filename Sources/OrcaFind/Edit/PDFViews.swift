@@ -201,7 +201,7 @@ struct PageRail: View {
                                 ws.tapPage(i, command: f.contains(.command), shift: f.contains(.shift))
                             }
                             .handCursor()
-                            .help("Page \(i + 1) · ⌘-click to pick more")
+                            .help("Page \(i + 1). ⌘-click to pick more.")
                     }
                 }
                 .padding(.vertical, 14)
@@ -457,7 +457,7 @@ struct PDFOptions: View {
             } else {
                 OptHint("This PDF has no selectable text, so there’s nothing to highlight. It may be a scan.")
             }
-            if ws.highlightCount > 0 { OptCaption("\(Fmt.plural(ws.highlightCount, "mark")) so far · ⌘Z to undo") }
+            if ws.highlightCount > 0 { OptCaption("\(Fmt.plural(ws.highlightCount, "mark")) so far. ⌘Z to undo.") }
         }
     }
 
@@ -535,7 +535,7 @@ struct PDFOptions: View {
                                             : "Shrinks the pictures inside. Text stays sharp and selectable.")
             Divider()
             Text(ws.estimate.map { "About \(Fmt.size($0))" } ?? "Working it out…").font(DS.headingSM).foregroundStyle(DS.text)
-            OptCaption("was \(Fmt.size(ws.item.size)) · Save copy in the top bar")
+            OptCaption("Was \(Fmt.size(ws.item.size)). Save copy is in the top bar.")
             if let e = ws.estimate, Double(e) > Double(ws.item.size) * 0.95 {
                 OptHint("This PDF is already about as small as it gets.")
             }
@@ -611,7 +611,7 @@ struct PDFFindOptions: View {
                 OptHint("No matches")
             } else {
                 HStack {
-                    OptCaption(ws.hitCount > ws.hits.count ? "\(Fmt.count(ws.hitCount)) matches · first \(ws.hits.count)" : Fmt.plural(ws.hitCount, "match", "matches"))
+                    OptCaption(ws.hitCount > ws.hits.count ? "\(Fmt.count(ws.hitCount)) matches, showing the first \(ws.hits.count)" : Fmt.plural(ws.hitCount, "match", "matches"))
                     Spacer()
                     Button { ws.highlightAllHits() } label: {
                         Label("Highlight all", systemImage: "highlighter").font(DS.caption)

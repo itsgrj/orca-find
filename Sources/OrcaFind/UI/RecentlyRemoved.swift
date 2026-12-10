@@ -121,7 +121,7 @@ struct RecentlyRemovedScreen: View {
         HStack(spacing: 8) {
             ForEach(RemovedFilter.allCases, id: \.self) { f in
                 Button { filter = f } label: {
-                    Chip(label: counts ? "\(f.title) · \(list.filter(f.matches).count)" : f.title,
+                    Chip(label: counts ? "\(f.title) \(list.filter(f.matches).count)" : f.title,
                          style: filter == f ? .selected : .normal)
                 }
                 .buttonStyle(.plainHand)
@@ -242,16 +242,16 @@ enum RemovedWords {
 
     static func folder(_ e: Removal) -> String { (e.originalPath as NSString).deletingLastPathComponent }
 
-    /// The small label: "Old installer · automatic", "You moved it to the Trash".
+    /// The small label: "Old installer, removed automatically", "You moved it to the Trash".
     static func badge(_ e: Removal) -> (String, DS.Tone) {
         switch e.kind {
-        case .filed: return ("Filed into a monthly folder · automatic", .info)
+        case .filed: return ("Filed into a monthly folder automatically", .info)
         case .replaced: return ("Replaced by your edit", .neutral)
         case .capture: return ("You deleted this capture", .neutral)
         case .clip: return ("You deleted this clip", .neutral)
         case .trashed:
-            if e.automatic { return ("\(e.reason ?? "Clean up") · automatic", .info) }
-            if let r = e.reason { return ("\(r) · you moved it to the Trash", .neutral) }
+            if e.automatic { return ("\(e.reason ?? "Clean up"), removed automatically", .info) }
+            if let r = e.reason { return ("\(r), you moved it to the Trash", .neutral) }
             return ("You moved it to the Trash", .neutral)
         }
     }
@@ -275,9 +275,9 @@ enum RemovedWords {
         default: break
         }
         switch e.kind {
-        case .capture, .clip: return "Capture · \(goneFor(e))"
-        case .filed: return "\(was) · now in \(RemovalLog.friendlyFolder(((e.nowPath ?? "") as NSString).deletingLastPathComponent, depth: 2))"
-        case .replaced: return "\(was) · your edited copy took its place"
+        case .capture, .clip: return "Capture, \(goneFor(e))"
+        case .filed: return "\(was), now in \(RemovalLog.friendlyFolder(((e.nowPath ?? "") as NSString).deletingLastPathComponent, depth: 2))"
+        case .replaced: return Fmt.sentences([was, "Your edited copy took its place"])
         case .trashed: return was
         }
     }
@@ -607,7 +607,7 @@ private struct TimelineCard: View {
                 parts = [e.from.map { "From \($0)" }, batch.count == 1 ? was : nil].compactMap { $0 }
             }
         }
-        return (parts.filter { !$0.isEmpty } + [time]).joined(separator: " · ")
+        return Fmt.sentences(parts + ["At \(time)"])
     }
 
     /// Up to six files with their own Put back.
@@ -618,7 +618,7 @@ private struct TimelineCard: View {
                     RemovedThumb(entry: e, size: 22)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(e.name).font(DS.body).foregroundStyle(DS.text)
-                        Text("\(RemovedWords.detail(e, RemovalLog.shared.state(e), justBack: false))\(e.size > 0 ? " · \(Fmt.size(e.size))" : "")")
+                        Text("\(RemovedWords.detail(e, RemovalLog.shared.state(e), justBack: false))\(e.size > 0 ? " (\(Fmt.size(e.size)))" : "")")
                             .font(DS.bodySM).foregroundStyle(DS.text3)
                     }
                     .lineLimit(1).truncationMode(.middle)
@@ -755,7 +755,7 @@ enum LookAlikeWords {
         else if n.hasPrefix(" ") { parts.append("name starts with a space") }
         else if n.unicodeScalars.contains(where: LookAlike.invisible.contains) { parts.append("name has an invisible character") }
         if m.id == g.keeper?.id && !m.isEmpty { parts.append(g.allFolders ? "your files are here" : "this is the full one") }
-        return parts.joined(separator: " · ")
+        return Fmt.list(parts)
     }
 }
 
@@ -803,7 +803,7 @@ struct LookAlikeBanner: View {
                 Badge(m.isEmpty ? "Empty" : keeper ? (group.allFolders ? "Has your files" : "The full one") : LookAlikeWords.amount(m),
                       tone: keeper ? .success : .neutral)
             }
-            Text("\(m.isFolder ? (m.count == 0 ? "Empty" : "\(Fmt.plural(m.count, "item")) · \(Fmt.size(m.size))") : Fmt.size(m.size)) · \(LookAlikeWords.memberNote(m, in: group))")
+            Text(Fmt.list([m.isFolder ? (m.count == 0 ? "Empty" : "\(Fmt.plural(m.count, "item")), \(Fmt.size(m.size))") : Fmt.size(m.size), LookAlikeWords.memberNote(m, in: group)]))
                 .font(DS.bodySM).foregroundStyle(DS.text2).lineLimit(2)
         }
         .padding(12)
@@ -837,7 +837,7 @@ struct RecentlyRemovedRow: View {
                     }
                 }
                 Text(week.isEmpty ? (recent.isEmpty ? "Nothing yet" : "Nothing this week")
-                     : "\(week.count) this week\(auto > 0 ? " · \(auto) automatic" : "")")
+                     : "\(week.count) this week\(auto > 0 ? ", \(auto) automatic" : "")")
                     .font(DS.body).foregroundStyle(DS.text2)
                 Text("Open").font(DS.bodySM).foregroundStyle(DS.text)
                     .padding(.horizontal, 12).padding(.vertical, 6)

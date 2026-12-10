@@ -174,8 +174,8 @@ final class VideoWorkspace: EditWorkspace, TrimmableMedia {
         let name = CopySaver.destination(near: item.url, suffix: suffix, ext: outputExt).lastPathComponent
         var l = labels
         if edits.mp4 && edits.compress == nil && item.ext.lowercased() != "mp4" { l.append("as MP4") }
-        let what = l.isEmpty ? "Save a copy" : l.joined(separator: " · ").capitalizedFirst
-        return "\(what) · will save as \(name)"
+        let what = l.isEmpty ? "Save a copy" : Fmt.list(l).capitalizedFirst
+        return "\(what). Will save as \(name)"
     }
 
     // MARK: Changing settings (each one can be undone)
@@ -223,7 +223,7 @@ final class VideoWorkspace: EditWorkspace, TrimmableMedia {
             return
         case .muteVideo:
             change { $0.mute.toggle() }
-            EditToastCenter.shared.show(edits.mute ? "The copy will have no sound · ⌘Z to undo" : "Sound back on")
+            EditToastCenter.shared.show(edits.mute ? "The copy will have no sound. ⌘Z to undo." : "Sound back on")
             return
         default: break
         }
@@ -640,7 +640,7 @@ final class AudioWorkspace: EditWorkspace, TrimmableMedia {
         case .wav: l.append("WAV")
         case .aiff: l.append("AIFF")
         }
-        return "\(l.joined(separator: " · ")) · will save as \(name)"
+        return l.isEmpty ? "Will save as \(name)" : "\(Fmt.list(l).capitalizedFirst). Will save as \(name)"
     }
 
     private func change(record: Bool = true, _ f: (inout Edits) -> Void) {

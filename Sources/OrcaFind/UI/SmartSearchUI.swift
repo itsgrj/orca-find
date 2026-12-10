@@ -48,7 +48,7 @@ struct LookEditor: View {
             action("xmark", chip.isGuess ? "Remove this guess" : "Remove", tint: DS.critical) { state.removeChip(chip) }
             Text(seen > 0
                  ? "Seen in \(Fmt.plural(seen, "picture")) on this Mac with 90%+ confidence."
-                 : "Not seen clearly in any picture yet — matching by name and text too.")
+                 : "Not seen clearly in any picture yet. Matching by name and text too.")
                 .font(DS.caption).foregroundStyle(DS.text2)
         }
         .padding(16)
@@ -98,10 +98,10 @@ struct WaysOutView: View {
                 Text("Try one of these").font(DS.headingSM).foregroundStyle(DS.text)
                 FlowLayout(spacing: 8) {
                     if let w = ways, w.anyDate > 0, let dateChip = q.chips.first(where: { $0.kind == .date }) {
-                        Button("Any date — \(Fmt.plural(w.anyDate, "match", "matches"))") { state.removeChip(dateChip) }.buttonStyle(.primary)
+                        Button("Any date (\(Fmt.plural(w.anyDate, "match", "matches")))") { state.removeChip(dateChip) }.buttonStyle(.primary)
                     }
                     if let t = ways?.asText, t.count > 0, let chip = q.chips.first(where: { $0.label == "Looks like: " + t.word }) {
-                        Button("Search “\(t.word)” in text — \(Fmt.count(t.count))") { state.lookAsText(chip) }.buttonStyle(.secondary)
+                        Button("Search “\(t.word)” in text (\(Fmt.count(t.count)))") { state.lookAsText(chip) }.buttonStyle(.secondary)
                     }
                     ForEach(q.chips.filter { $0.kind != .type && $0.kind != .looks }.suffix(2)) { c in
                         Button("Remove \(c.quoted)") { state.removeChip(c) }.buttonStyle(.secondary)
@@ -118,7 +118,7 @@ struct WaysOutView: View {
             .card(14)
 
             if let w = ways, !w.close.isEmpty {
-                PixelLabel("Close matches · look partly like what you described")
+                PixelLabel("Close matches, partly like what you described")
                 CardGrid(items: w.close, width: width, target: CGFloat(state.prefs.cardSize) + 30, snippets: w.closeReasons)
             }
         }
@@ -129,11 +129,11 @@ struct WaysOutView: View {
         }
     }
 
-    /// "Nothing that looks like a zebra · yesterday"
+    /// "Nothing that looks like a zebra, yesterday"
     static func title(_ q: ParsedQuery) -> String {
         let what = q.looks.first.map { "Nothing that looks like " + VisualAnalyzer.phrase($0.word.replacingOccurrences(of: " ", with: "_")) }
             ?? (q.coverColours.isEmpty ? "No matches" : "No \(QueryParser.colourLabel(q).lowercased()) covers")
         let date = q.chips.first { $0.kind == .date }?.label.lowercased()
-        return date.map { what + " · " + $0 } ?? what
+        return date.map { what + ", " + $0 } ?? what
     }
 }

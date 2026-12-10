@@ -112,16 +112,16 @@ struct Capture: Identifiable, Hashable, Codable, Sendable {
         if let item = itemURL {
             let kind = SourceLinks.item(item)?.kind
             let host = { (u: String?) in u.flatMap { URL(string: $0)?.host?.replacingOccurrences(of: "www.", with: "") } }
-            let label = kind.map { "the \($0) you grabbed" }
-                ?? (host(item) != host(pageURL) ? "where it links to" : "the link you grabbed")
+            let label = kind.map { "The \($0) you grabbed" }
+                ?? (host(item) != host(pageURL) ? "Where it links to" : "The link you grabbed")
             out.append(Link(url: item, label: label, pasted: false))
         }
         if let page = pageLink {
-            let label = videoSeconds.map { "page it came from · at \(SourceLinks.clock($0))" }
-                ?? (itemURL == nil ? "page it came from" : "page you were on")
+            let label = videoSeconds.map { "The page it came from, at \(SourceLinks.clock($0))" }
+                ?? (itemURL == nil ? "The page it came from" : "The page you were on")
             out.append(Link(url: page, label: label, pasted: false))
         }
-        out += pastedLinks.map { Link(url: $0, label: "you pasted while talking", pasted: true) }
+        out += pastedLinks.map { Link(url: $0, label: "You pasted this while talking", pasted: true) }
         return out
     }
     var deepLink: URL { URL(string: "orcafind://capture/\(id)")! }
@@ -155,6 +155,12 @@ struct Capture: Identifiable, Hashable, Codable, Sendable {
         let f = DateFormatter()
         f.dateFormat = cal.isDate(d, equalTo: now, toGranularity: .year) ? "d MMM" : "d MMM yyyy"
         return f.string(from: d)
+    }
+
+    /// The same, for the middle of a line: "today", "yesterday", "Mon", "6 Nov" (names keep their capital).
+    static func shortDateInline(_ d: Date, now: Date = Date()) -> String {
+        let s = shortDate(d, now: now)
+        return s == "Today" || s == "Yesterday" ? s.lowercased() : s
     }
 
     /// "Thu 9:00" for this week, "27 Nov" otherwise.

@@ -688,7 +688,7 @@ struct MenuBarView: View {
             Rectangle().fill(MenuLook.divider).frame(height: 1)
             HStack(spacing: 6) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
-                Text(n == 1 ? "1 picked · ⌘-click to add more" : "\(n) picked · drag any of them to take all \(n)")
+                Text(n == 1 ? "1 picked. ⌘-click to add more." : "\(n) picked. Drag any of them to take all \(n).")
                     .foregroundStyle(MenuLook.text).lineLimit(1)
                 Spacer(minLength: 6)
                 Button("Clear") { ui.clearPicks() }
@@ -1030,8 +1030,8 @@ struct MenuDownloadRow: View {
             thumb
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.name).font(DS.bodySM).foregroundStyle(MenuLook.text).lineLimit(1).truncationMode(.middle)
-                Text(reason.map { $0 + " · " + Fmt.relative(item.added ?? item.activityDate) }
-                     ?? "\(Fmt.size(item.size)) · \(Fmt.relative(item.added ?? item.activityDate))")
+                Text(reason.map { Fmt.list([$0, Fmt.relative(item.added ?? item.activityDate)]) }
+                     ?? Fmt.list([Fmt.size(item.size), Fmt.relative(item.added ?? item.activityDate)]))
                     .font(DS.caption).foregroundStyle(MenuLook.text2).lineLimit(1)
             }
             Spacer()
@@ -1251,7 +1251,7 @@ struct MenuTipLayer: View {
                 let x = min(max(tip.at.x - 6, 8), g.size.width - size.width - 8)
                 let below = tip.at.y + 18
                 let y = min(below + size.height > g.size.height - 8 ? tip.at.y - size.height - 10 : below, g.size.height - size.height - 8)
-                MenuTooltip(text: MenuUI.canPick ? "Drag into any app · ⌘-click to pick more" : "Drag into any app", symbol: "hand.draw")
+                MenuTooltip(text: MenuUI.canPick ? "Drag into any app. ⌘-click to pick more." : "Drag into any app", symbol: "hand.draw")
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
                     .offset(x: max(x, 8), y: y)
                     .transition(.opacity)

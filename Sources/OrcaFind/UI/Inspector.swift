@@ -38,7 +38,7 @@ struct InspectorPanel: View {
         if !item.isFolder { parts.append(Fmt.size(item.size)) }
         if let d = item.dimensionsText { parts.append(d) }
         if let du = item.duration, du > 0 { parts.append(Fmt.duration(du)) }
-        return parts.joined(separator: " · ")
+        return Fmt.list(parts)
     }
 
     @ViewBuilder private var preview: some View {
@@ -141,11 +141,11 @@ struct InspectorPanel: View {
             if !matched.isEmpty || !q.coverColours.isEmpty || !described.isEmpty {
                 group("Why it matched") {
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(described, id: \.0) { d in row("Looks like", "\(d.0) · \(d.1.strength.words)") }
-                        ForEach(matched, id: \.0) { m in row("Looks like", "\(VisualAnalyzer.display(m.0)) · \(Int((m.1 * 100).rounded()))%") }
-                        if !others.isEmpty { row("Also", others.map { VisualAnalyzer.display($0.name) }.joined(separator: " · ")) }
+                        ForEach(described, id: \.0) { d in row("Looks like", "\(d.0), \(d.1.strength.words)") }
+                        ForEach(matched, id: \.0) { m in row("Looks like", "\(VisualAnalyzer.display(m.0)) (\(Int((m.1 * 100).rounded()))%)") }
+                        if !others.isEmpty { row("Also", others.map { VisualAnalyzer.display($0.name) }.joined(separator: ", ")) }
                         ForEach(q.coverColours, id: \.self) { c in
-                            row(item.ext == "pdf" ? "Cover colour" : "Colour", "\(c) · \(Int((seen.colour(c) * 100).rounded()))%")
+                            row(item.ext == "pdf" ? "Cover colour" : "Colour", "\(c) (\(Int((seen.colour(c) * 100).rounded()))%)")
                         }
                         if item.ext == "pdf" { row("Checked", "page 1") }
                         row("Found by", item.ext == "pdf" ? "looking at the cover" : "looking at the picture")

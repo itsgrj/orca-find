@@ -27,7 +27,7 @@ final class FileWorkspace: EditWorkspace {
         case .rename: newName = item.name; renaming = true
         case .copyPath:
             FileActions.copyPath([item])
-            EditToastCenter.shared.show("Path copied · \(item.shortPath)")
+            EditToastCenter.shared.show("Copied the path \(item.shortPath)")
         default: break
         }
     }

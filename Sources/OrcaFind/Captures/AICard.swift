@@ -66,7 +66,7 @@ enum AICard {
         footer.append("Saved \(df.string(from: c.created))")
         if let col = c.collection, !col.isEmpty { footer.append("Collection: \(col)") }
         if let r = c.reminderDate { footer.append("Reminder: \(df.string(from: r))") }
-        blocks.append((text(footer.joined(separator: "  ·  "), size: 20, color: 0x6B7280, lineHeight: 1.3), 28))
+        blocks.append((text(footer.joined(separator: "\n"), size: 20, color: 0x6B7280, lineHeight: 1.3), 28))
 
         // Laid out once with TextKit and drawn from the same layout, so the measured height is exactly what's drawn.
         let measured = blocks.map { b -> Laid in

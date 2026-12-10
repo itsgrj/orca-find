@@ -132,10 +132,10 @@ private struct OnboardingDemo: View {
 
     private var cards: some View {
         HStack(spacing: 14) {
-            GlassFolder(title: "Images", meta: "1,284 · 6.2 GB", palette: .of(.images), style: .of(.images), items: [], width: 140)
-            GlassFolder(title: "Documents", meta: "642 · 1.1 GB", palette: .of(.documents), style: .of(.documents), items: [], width: 140)
+            GlassFolder(title: "Images", meta: "1,284 files, 6.2 GB", palette: .of(.images), style: .of(.images), items: [], width: 140)
+            GlassFolder(title: "Documents", meta: "642 files, 1.1 GB", palette: .of(.documents), style: .of(.documents), items: [], width: 140)
             GlassFolder(title: "Downloads", meta: "From Gmail, Slack…", palette: .brand(0x3BA4FF), style: .icons, items: [], width: 140)
-            GlassFolder(title: "Videos", meta: "38 · 12 GB", palette: .of(.videos), style: .of(.videos), items: [], width: 140)
+            GlassFolder(title: "Videos", meta: "38 files, 12 GB", palette: .of(.videos), style: .of(.videos), items: [], width: 140)
         }
         .padding(.top, 30)
     }
@@ -347,7 +347,7 @@ private struct AccessHelperView: View {
                 .modifier(GrabCursor(pressed: false, hovering: true))
             VStack(alignment: .leading, spacing: 4) {
                 Text("Drag this icon").font(DS.body).foregroundStyle(DS.text)
-                Text("into the Full Disk Access list in System Settings, then turn OrcaFind on.")
+                Text("Drop it into the Full Disk Access list in System Settings, then turn OrcaFind on.")
                     .font(DS.caption).foregroundStyle(DS.text2).fixedSize(horizontal: false, vertical: true)
             }
         }

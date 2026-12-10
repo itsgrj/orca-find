@@ -86,7 +86,7 @@ struct AudioInfo {
         var parts = [codec]
         if sampleRate > 0 { parts.append(String(format: sampleRate.truncatingRemainder(dividingBy: 1000) == 0 ? "%.0f kHz" : "%.1f kHz", sampleRate / 1000)) }
         parts.append(channels == 1 ? "mono" : channels == 2 ? "stereo" : "\(channels) channels")
-        return parts.joined(separator: " · ")
+        return Fmt.list(parts)
     }
 }
 

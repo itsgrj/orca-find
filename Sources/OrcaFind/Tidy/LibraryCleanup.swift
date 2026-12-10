@@ -57,7 +57,7 @@ enum LibraryCleanup {
                 let size = allocatedSize(e)
                 guard size > 0 else { continue }
                 out.append(CleanupCandidate(item: item(e, name: e.lastPathComponent, size: size, date: date),
-                                            note: "\(what) · \(appName(from: id)) is no longer installed"))
+                                            note: Fmt.sentences([what, "\(appName(from: id)) is no longer installed"])))
             }
         }
         return out

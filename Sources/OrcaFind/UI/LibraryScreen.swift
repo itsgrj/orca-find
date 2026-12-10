@@ -10,7 +10,7 @@ struct LibraryScreen: View {
             let w = min(200, (width - 16 * 5) / 6)
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    ScreenHeader(title: "Library", subtitle: "\(Fmt.count(stats.totalCount)) files · \(Fmt.size(stats.totalSize)) on this Mac") {
+                    ScreenHeader(title: "Library", subtitle: "\(Fmt.count(stats.totalCount)) files, \(Fmt.size(stats.totalSize)) on this Mac") {
                         HStack(spacing: 8) {
                             Button { state.newFolderSheet() } label: { Label("New smart folder", systemImage: "folder.badge.plus") }.buttonStyle(.primary)
                             Button { pickFolder() } label: { Label("Pin a folder…", systemImage: "pin") }.buttonStyle(.secondary)
@@ -19,7 +19,7 @@ struct LibraryScreen: View {
                     section("Kinds") {
                         HStack(spacing: 16) {
                             ForEach(FileCategory.library) { c in
-                                GlassFolder(title: c.title, meta: "\(Fmt.count(stats.counts[c] ?? 0)) · \(Fmt.size(stats.sizes[c] ?? 0))",
+                                GlassFolder(title: c.title, meta: "\(Fmt.plural(stats.counts[c] ?? 0, "file")), \(Fmt.size(stats.sizes[c] ?? 0))",
                                             palette: .of(c), style: .of(c), items: stats.recentBy[c] ?? [], width: w) { state.navigate(.category(c)) }
                             }
                         }
@@ -27,12 +27,12 @@ struct LibraryScreen: View {
                     section("Smart folders") {
                         FlowLayout(spacing: 16) {
                             if !state.hiddenBuiltins.contains(BuiltinFolder.recents.rawValue) {
-                                GlassFolder(title: "Recents", meta: "\(Fmt.count(stats.recentCount)) · last 30 days", palette: .of(.documents), style: .sheets,
+                                GlassFolder(title: "Recents", meta: "\(Fmt.count(stats.recentCount)) in 30 days", palette: .of(.documents), style: .sheets,
                                             items: Array(stats.recentAll.filter { $0.category == .documents }.prefix(3)), width: w) { state.navigate(.recents) }
                                     .contextMenu { builtinMenu(.recents) }
                             }
                             if !state.hiddenBuiltins.contains(BuiltinFolder.large.rawValue) {
-                                GlassFolder(title: "Large files", meta: "\(Fmt.count(stats.largeFiles)) · \(state.prefs.largeFileMB) MB+", palette: .of(.videos), style: .icons,
+                                GlassFolder(title: "Large files", meta: "\(Fmt.plural(stats.largeFiles, "file")) over \(state.prefs.largeFileMB) MB", palette: .of(.videos), style: .icons,
                                             items: stats.largeItems, width: w) { state.navigate(.largeFiles) }
                                     .contextMenu { builtinMenu(.large) }
                             }
@@ -51,7 +51,7 @@ struct LibraryScreen: View {
                             ForEach(state.pinnedFolders, id: \.self) { path in
                                 let pv = state.pinnedPreviews[path]
                                 let kind = pv?.items.first?.category ?? .documents
-                                GlassFolder(title: FileManager.default.displayName(atPath: path), meta: "\(Fmt.count(pv?.count ?? 0)) items · pinned",
+                                GlassFolder(title: FileManager.default.displayName(atPath: path), meta: "\(Fmt.plural(pv?.count ?? 0, "item")), pinned",
                                             palette: .of(kind), style: .of(kind), items: pv?.items ?? [], width: w) { state.navigate(.folder(path)) }
                                     .contextMenu {
                                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
@@ -166,7 +166,7 @@ struct BrowseScreen: View {
                 Text(state.title(for: state.section)).font(DS.headingLG).foregroundStyle(DS.text)
             }
             if smartFolder != nil { Badge("Smart folder", tone: .magic) }
-            Text(state.visibleItems.isEmpty ? "" : "\(Fmt.plural(state.visibleItems.count, "item")) · \(Fmt.size(state.visibleSize))\(smartFolder != nil ? " · updates itself" : "")")
+            Text(state.visibleItems.isEmpty ? "" : Fmt.list([Fmt.plural(state.visibleItems.count, "item"), Fmt.size(state.visibleSize), smartFolder != nil ? "updates itself" : nil]))
                 .font(DS.body).foregroundStyle(DS.text2)
             Spacer()
             if let f = smartFolder {

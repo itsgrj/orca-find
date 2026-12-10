@@ -368,7 +368,7 @@ struct PictureOptions: View {
                     case .unlocking(let f): ProgressView(value: f).tint(Color(hex: 0x7A4DE6)).controlSize(.small)
                     case .preparing: OptHint("Getting it ready…")
                     case .failed(let m): OptHint(m); OptButton("Try again", primary: true) { ai.unlock([.eraser]) }
-                    default: OptButton("Add · \(PrivateAI.Skill.eraser.sizeLabel)", symbol: "arrow.down.circle", primary: true) { ai.unlock([.eraser]) }
+                    default: OptButton("Add (\(PrivateAI.Skill.eraser.sizeLabel))", symbol: "arrow.down.circle", primary: true) { ai.unlock([.eraser]) }
                     }
                 }
                 .padding(10)
@@ -502,7 +502,7 @@ struct ExportOptions: View {
                 Text(ws.estimate.map { "About \($0)" } ?? "Working it out…").font(DS.headingSM).foregroundStyle(DS.text)
                 Spacer()
             }
-            OptCaption("was \(Fmt.size(ws.item.size)) · Save copy in the top bar")
+            OptCaption("Was \(Fmt.size(ws.item.size)). Save copy is in the top bar.")
         }
     }
 
